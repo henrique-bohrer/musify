@@ -4,12 +4,14 @@ import Link from "next/link";
 import { ArrowRight, Film, Maximize2, Mic2, Play, Sparkles } from "lucide-react";
 import { FormatBadge, GlassPanel, MediaCard } from "@/components/design-system";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
-import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
+import { ENRICHED_CATALOG } from "@/data/catalog";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export default function HomePage() {
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const customItems = usePlayerStore((s) => s.customItems);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressByMediaId = usePlayerStore((s) => s.progressByMediaId);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -18,13 +20,13 @@ export default function HomePage() {
   const setLyricsFullscreen = usePlayerStore((s) => s.setLyricsFullscreen);
   const setMediaMode = usePlayerStore((s) => s.setMediaMode);
 
-  const activeTrack = getMediaById(currentTrackId) ?? ENRICHED_CATALOG[0]!;
+  const allItems = [...customItems, ...ENRICHED_CATALOG];
+  const activeTrack =
+    allItems.find((m) => m.id === currentTrackId) ?? ENRICHED_CATALOG[0]!;
   const featured = ENRICHED_CATALOG[0]!;
-  const musicItems = ENRICHED_CATALOG.filter((m) => m.type === "music");
-  const podcastItems = ENRICHED_CATALOG.filter((m) => m.type === "podcast_episode");
-  const audiobookItems = ENRICHED_CATALOG.filter(
-    (m) => m.type === "audiobook_chapter"
-  );
+  const musicItems = allItems.filter((m) => m.type === "music");
+  const podcastItems = allItems.filter((m) => m.type === "podcast_episode");
+  const audiobookItems = allItems.filter((m) => m.type === "audiobook_chapter");
 
   // Continue listening sorted by lastPlayedAt
   const continueItems = Object.values(progressByMediaId)
@@ -32,7 +34,7 @@ export default function HomePage() {
     .sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt))
     .map((p) => ({
       progress: p,
-      item: getMediaById(p.mediaItemId),
+      item: allItems.find((m) => m.id === p.mediaItemId),
     }))
     .filter((entry): entry is { progress: typeof entry.progress; item: NonNullable<typeof entry.item> } =>
       Boolean(entry.item)
@@ -188,7 +190,7 @@ export default function HomePage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={resolveSafeMediaUrl(item.resolvedCoverUrl)}
+                    src={resolvePlayableClientUrl(item.resolvedCoverUrl)}
                     alt={item.title}
                     className="h-14 w-14 shrink-0 rounded-xl object-cover"
                   />

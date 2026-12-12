@@ -8,6 +8,7 @@ import {
   sanitizeSearchQuery,
   sanitizeText,
 } from "../../src/lib/security/sanitize";
+import { parseLrcContent } from "../../src/lib/media/lrcParser";
 
 interface CheckResult {
   id: string;
@@ -116,6 +117,26 @@ async function runStaticAndUnitSecurityTests() {
       : `Falhas: ${failedXss.join(" | ")}`
   );
 
+  // 2b. LRC parser XSS sanitization test
+  const maliciousLrc = `[00:05.20]<img src=x onerror=alert(1)> Verso seguro
+[00:10.00]<<script>alert(1)//<</script>Segunda linha`;
+  const parsedLrc = parseLrcContent(maliciousLrc);
+  const lrcSafe =
+    parsedLrc.length === 2 &&
+    parsedLrc.every(
+      (line) => !/[<>]/.test(line.text) && !/onerror|script/i.test(line.text)
+    );
+  record(
+    "XSS-03",
+    "XSS & Sanitização",
+    "ALTA",
+    "Parser de letras .lrc neutraliza XSS em timestamps e versos",
+    lrcSafe,
+    lrcSafe
+      ? `2 linhas sanitizadas: "${parsedLrc[0]?.text}" | "${parsedLrc[1]?.text}"`
+      : `Falha no parser LRC: ${JSON.stringify(parsedLrc)}`
+  );
+
   // 3. Search wildcard & injection sanitization
   const sq = sanitizeSearchQuery("'%_\\<script>alert(1)</script> OR 1=1");
   record(
@@ -190,9 +211,12 @@ async function runStaticAndUnitSecurityTests() {
   const bundleFiles = walkFiles(staticBundleDir, [".js"]);
   const forbiddenBundleTokens = [
     "MUSIFY_SESSION_SECRET",
+    "SPOTIFY_CLIENT_SECRET",
     "EPHEMERAL_DEV_SECRET",
+    "EPHEMERAL_FALLBACK_KEY",
     "createSignedSessionToken",
     "verifySignedSessionToken",
+    "encryptJsonCookie",
     "PRIVATE KEY-----",
     "sk_live_",
     "/api/admin",
@@ -440,6 +464,20 @@ async function runLiveHttpSecurityTests(baseUrl: string) {
     `Giant=${giantRes.status}, BadProgress=${badTypesRes.status}, BadSearch=${searchGiantRes.status}`
   );
 
+  // 9b. LRCLIB lyrics proxy validation (reject empty/oversized trackName)
+  const lyricsBadRes = await fetch(
+    `${baseUrl}/api/lyrics/search?trackName=${"Z".repeat(300)}`
+  );
+  const lyricsEmptyRes = await fetch(`${baseUrl}/api/lyrics/search?trackName=`);
+  record(
+    "VAL-02",
+    "Validação & Proxy",
+    "MÉDIA",
+    "GET /api/lyrics/search rejeita parâmetros vazios ou gigantes (400)",
+    lyricsBadRes.status === 400 && lyricsEmptyRes.status === 400,
+    `Giant=${lyricsBadRes.status}, Empty=${lyricsEmptyRes.status}`
+  );
+
   // 10. Path Traversal blocked at middleware
   const traversalRes = await fetch(`${baseUrl}/api/media/..%2F..%2Fetc%2Fpasswd`);
   record(
@@ -449,6 +487,26 @@ async function runLiveHttpSecurityTests(baseUrl: string) {
     "Bloqueio de Path Traversal codificado (%2e%2e / ../)",
     traversalRes.status === 400,
     `HTTP ${traversalRes.status} retornado`
+  );
+
+  // 10b. Spotify endpoints security checks (unauth token=401 + no-store, forged OAuth callback state rejected)
+  const spTokenUnauth = await fetch(`${baseUrl}/api/spotify/token`);
+  const spTokenCache = spTokenUnauth.headers.get("cache-control") ?? "";
+  const spForgedCallback = await fetch(
+    `${baseUrl}/api/spotify/callback?code=fake&state=forged_state`,
+    { redirect: "manual" }
+  );
+  const spCallbackLoc = spForgedCallback.headers.get("location") ?? "";
+  record(
+    "OAUTH-01",
+    "Spotify OAuth & Tokens",
+    "ALTA",
+    "Proteção de /api/spotify/token (401 + no-store) e rejeição de state forjado no callback",
+    spTokenUnauth.status === 401 &&
+      /no-store/i.test(spTokenCache) &&
+      spForgedCallback.status === 307 &&
+      spCallbackLoc.includes("error="),
+    `TokenUnauth=${spTokenUnauth.status} (${spTokenCache}), ForgedCallback=${spForgedCallback.status} -> ${spCallbackLoc}`
   );
 
   // 11. Rate Limiting enforcement

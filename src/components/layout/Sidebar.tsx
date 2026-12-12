@@ -11,7 +11,9 @@ import {
   Music2,
   PanelLeftClose,
   PanelLeftOpen,
+  Radio,
   Search,
+  Upload,
 } from "lucide-react";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -22,6 +24,8 @@ const NAV_ITEMS = [
   { href: "/audiobooks", label: "Audiolivros", icon: BookOpen },
   { href: "/search", label: "Buscar", icon: Search },
   { href: "/library", label: "Biblioteca", icon: Library },
+  { href: "/import", label: "Importar Mídia", icon: Upload },
+  { href: "/spotify", label: "Spotify", icon: Radio },
 ];
 
 export function Sidebar() {

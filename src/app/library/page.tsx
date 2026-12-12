@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Bookmark, Heart, ListMusic, Play, Plus, Trash2 } from "lucide-react";
 import { GlassPanel, MediaCard } from "@/components/design-system";
-import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
+import { ENRICHED_CATALOG } from "@/data/catalog";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { playlistCreateSchema } from "@/lib/validators/schemas";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -17,6 +18,7 @@ export default function LibraryPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const customItems = usePlayerStore((s) => s.customItems);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const playlists = usePlayerStore((s) => s.playlists);
   const likedIds = usePlayerStore((s) => s.likedIds);
@@ -28,8 +30,11 @@ export default function LibraryPage() {
   const removeTrackFromPlaylist = usePlayerStore((s) => s.removeTrackFromPlaylist);
   const removeBookmark = usePlayerStore((s) => s.removeBookmark);
 
+  const allItems = [...customItems, ...ENRICHED_CATALOG];
+  const lookupItem = (id: string) => allItems.find((m) => m.id === id);
+
   const favoriteItems = likedIds
-    .map((id) => getMediaById(id))
+    .map((id) => lookupItem(id))
     .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const handleCreatePlaylist = (e: React.FormEvent) => {
@@ -129,7 +134,7 @@ export default function LibraryPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {playlists.map((pl) => {
               const items = pl.itemIds
-                .map((id) => getMediaById(id))
+                .map((id) => lookupItem(id))
                 .filter((m): m is NonNullable<typeof m> => Boolean(m));
               return (
                 <GlassPanel key={pl.id} variant="surface" className="p-5">
@@ -208,7 +213,7 @@ export default function LibraryPage() {
                       className="w-full rounded-lg border border-white/10 bg-[#12151E] px-3 py-1.5 text-xs text-[#F4F6FB] focus:outline-none"
                     >
                       <option value="">+ Adicionar item do catálogo...</option>
-                      {ENRICHED_CATALOG.filter((m) => !pl.itemIds.includes(m.id)).map(
+                      {allItems.filter((m) => !pl.itemIds.includes(m.id)).map(
                         (m) => (
                           <option key={m.id} value={m.id}>
                             {m.title} — {m.creator.name}
@@ -250,7 +255,7 @@ export default function LibraryPage() {
             </GlassPanel>
           ) : (
             bookmarks.map((bm) => {
-              const item = getMediaById(bm.mediaItemId);
+              const item = lookupItem(bm.mediaItemId);
               if (!item) return null;
               return (
                 <GlassPanel
@@ -267,7 +272,7 @@ export default function LibraryPage() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={resolveSafeMediaUrl(item.resolvedCoverUrl)}
+                      src={resolvePlayableClientUrl(item.resolvedCoverUrl)}
                       alt={item.title}
                       className="h-12 w-12 shrink-0 rounded-lg object-cover"
                     />

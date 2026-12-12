@@ -23,6 +23,7 @@ export default function SearchPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
 
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const customItems = usePlayerStore((s) => s.customItems);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressByMediaId = usePlayerStore((s) => s.progressByMediaId);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -38,7 +39,8 @@ export default function SearchPage() {
 
   const results = useMemo(() => {
     const q = debouncedQuery.toLowerCase();
-    return ENRICHED_CATALOG.filter((item) => {
+    const combined = [...customItems, ...ENRICHED_CATALOG];
+    return combined.filter((item) => {
       if (activeTab !== "all" && item.type !== activeTab) return false;
       if (!q) return true;
 
@@ -56,7 +58,7 @@ export default function SearchPage() {
 
       return haystack.includes(q);
     });
-  }, [debouncedQuery, activeTab]);
+  }, [debouncedQuery, activeTab, customItems]);
 
   const queueIds = useMemo(() => results.map((r) => r.id), [results]);
 

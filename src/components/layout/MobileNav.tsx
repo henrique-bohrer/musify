@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Compass, Library, Mic, Music2, Search } from "lucide-react";
+import { BookOpen, Compass, Library, Mic, Music2, Radio, Search, Upload } from "lucide-react";
 
 const MOBILE_ITEMS = [
   { href: "/", label: "Início", icon: Compass },
@@ -10,6 +10,8 @@ const MOBILE_ITEMS = [
   { href: "/podcasts", label: "Podcasts", icon: Mic },
   { href: "/audiobooks", label: "Livros", icon: BookOpen },
   { href: "/search", label: "Buscar", icon: Search },
+  { href: "/spotify", label: "Spotify", icon: Radio },
+  { href: "/import", label: "Importar", icon: Upload },
   { href: "/library", label: "Biblio", icon: Library },
 ];
 

@@ -8,6 +8,12 @@ import {
   INITIAL_PLAYLISTS,
   getMediaById,
 } from "@/data/catalog";
+import {
+  deleteLocalTrackRecord,
+  isPlayableClientMediaUrl,
+  loadAllLocalTracks,
+  updateLocalTrackLyrics,
+} from "@/lib/media/localMediaDb";
 import { isSafeMediaUrl, sanitizeText } from "@/lib/security/sanitize";
 import type {
   EnrichedMediaItem,
@@ -15,6 +21,7 @@ import type {
   PlaybackRate,
   Playlist,
   RepeatMode,
+  SynchronizedLyrics,
   UserBookmark,
   UserPlaybackProgress,
   VisualizerMode,
@@ -187,6 +194,9 @@ export interface PlayerStore {
   sleepAtTrackEnd: boolean;
 
   // Persisted user data
+  customItems: EnrichedMediaItem[];
+  localStorageBytes: number;
+  localLibraryLoaded: boolean;
   progressByMediaId: Record<string, UserPlaybackProgress>;
   bookmarks: UserBookmark[];
   playlists: Playlist[];
@@ -195,6 +205,19 @@ export interface PlayerStore {
 
   // Actions
   hydrateFromStorage: () => void;
+  hydrateLocalLibrary: () => Promise<void>;
+  registerImportedItem: (item: EnrichedMediaItem, addedBytes?: number) => void;
+  registerSpotifyItems: (items: EnrichedMediaItem[]) => void;
+  importSpotifyPlaylist: (
+    title: string,
+    description: string,
+    coverUrl: string,
+    tracks: EnrichedMediaItem[]
+  ) => Playlist | null;
+  removeImportedItem: (mediaId: string) => Promise<void>;
+  attachLyricsToTrack: (mediaId: string, lyrics: SynchronizedLyrics) => Promise<void>;
+  resolveTrack: (mediaId: string) => EnrichedMediaItem | undefined;
+  getAllItems: () => EnrichedMediaItem[];
   getCurrentTrack: () => EnrichedMediaItem;
   playTrack: (
     mediaId: string,
@@ -293,6 +316,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   sleepTimerEndsAt: null,
   sleepAtTrackEnd: false,
 
+  customItems: [],
+  localStorageBytes: 0,
+  localLibraryLoaded: false,
   progressByMediaId: INITIAL_PLAYBACK_PROGRESS,
   bookmarks: INITIAL_BOOKMARKS,
   playlists: INITIAL_PLAYLISTS,
@@ -307,21 +333,125 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       ...restored,
       hasHydrated: true,
     }));
+    void get().hydrateLocalLibrary();
+  },
+
+  hydrateLocalLibrary: async () => {
+    if (get().localLibraryLoaded) return;
+    try {
+      const { items, totalBytes } = await loadAllLocalTracks();
+      set({
+        customItems: items,
+        localStorageBytes: totalBytes,
+        localLibraryLoaded: true,
+      });
+    } catch {
+      set({ localLibraryLoaded: true });
+    }
+  },
+
+  registerImportedItem: (item, addedBytes = 0) => {
+    set((state) => {
+      const withoutDup = state.customItems.filter((x) => x.id !== item.id);
+      return {
+        customItems: [item, ...withoutDup],
+        localStorageBytes: state.localStorageBytes + Math.max(0, addedBytes),
+      };
+    });
+  },
+
+  registerSpotifyItems: (items) => {
+    if (items.length === 0) return;
+    set((state) => {
+      const incomingMap = new Map(items.map((item) => [item.id, item]));
+      const remaining = state.customItems.filter((x) => !incomingMap.has(x.id));
+      return {
+        customItems: [...items, ...remaining],
+      };
+    });
+  },
+
+  importSpotifyPlaylist: (title, description, coverUrl, tracks) => {
+    const safeTitle = sanitizeText(title, 100);
+    if (!safeTitle || tracks.length === 0) return null;
+    get().registerSpotifyItems(tracks);
+    const now = new Date().toISOString();
+    const playlist: Playlist = {
+      id: `pl_sp_${Date.now()}`,
+      userId: "user-demo",
+      title: safeTitle,
+      description: sanitizeText(description, 300) || "Importada do Spotify",
+      coverUrl: isSafeMediaUrl(coverUrl) ? coverUrl : "/media/covers/playlist-focus.svg",
+      dominantColor: "#1DB954",
+      isPublic: false,
+      itemIds: tracks.map((t) => t.id),
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((state) => ({ playlists: [playlist, ...state.playlists] }));
+    persistSnapshot(get);
+    return playlist;
+  },
+
+  removeImportedItem: async (mediaId) => {
+    await deleteLocalTrackRecord(mediaId);
+    set((state) => {
+      const nextCustom = state.customItems.filter((x) => x.id !== mediaId);
+      const nextQueue = state.queue.filter((id) => id !== mediaId);
+      const isRemovingCurrent = state.currentTrackId === mediaId;
+      const fallbackId = nextQueue[0] ?? ENRICHED_CATALOG[0]!.id;
+      return {
+        customItems: nextCustom,
+        queue: nextQueue.length > 0 ? nextQueue : [fallbackId],
+        queueIndex: isRemovingCurrent ? 0 : Math.min(state.queueIndex, Math.max(0, nextQueue.length - 1)),
+        currentTrackId: isRemovingCurrent ? fallbackId : state.currentTrackId,
+        isPlaying: isRemovingCurrent ? false : state.isPlaying,
+      };
+    });
+    // Refresh exact byte total in background
+    try {
+      const { totalBytes } = await loadAllLocalTracks();
+      set({ localStorageBytes: totalBytes });
+    } catch {
+      // ignore
+    }
+  },
+
+  attachLyricsToTrack: async (mediaId, lyrics) => {
+    const isCustom = get().customItems.some((x) => x.id === mediaId);
+    if (isCustom) {
+      await updateLocalTrackLyrics(mediaId, lyrics).catch(() => null);
+      set((state) => ({
+        customItems: state.customItems.map((item) =>
+          item.id === mediaId ? { ...item, lyrics } : item
+        ),
+      }));
+    }
+  },
+
+  resolveTrack: (mediaId) => {
+    const custom = get().customItems.find((m) => m.id === mediaId);
+    if (custom) return custom;
+    return getMediaById(mediaId);
+  },
+
+  getAllItems: () => {
+    return [...get().customItems, ...ENRICHED_CATALOG];
   },
 
   getCurrentTrack: () => {
-    const track = getMediaById(get().currentTrackId);
+    const track = get().resolveTrack(get().currentTrackId);
     return track ?? ENRICHED_CATALOG[0]!;
   },
 
   playTrack: (mediaId, options) => {
-    const target = getMediaById(mediaId);
+    const target = get().resolveTrack(mediaId);
     if (!target) {
       set({ mediaError: "Item de mídia não encontrado no catálogo." });
       return;
     }
 
-    if (!isSafeMediaUrl(target.audioUrl)) {
+    if (!isPlayableClientMediaUrl(target.audioUrl)) {
       set({ mediaError: "URL de áudio bloqueada por política de segurança." });
       return;
     }
@@ -506,7 +636,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   setMediaMode: (mode) => {
     const track = get().getCurrentTrack();
-    if (mode === "video" && (!track.videoUrl || !isSafeMediaUrl(track.videoUrl))) {
+    if (mode === "video" && (!track.videoUrl || !isPlayableClientMediaUrl(track.videoUrl))) {
       return;
     }
     set({ mediaMode: mode });
@@ -516,7 +646,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const state = get();
     const track = state.getCurrentTrack();
     if (state.mediaMode === "audio") {
-      if (track.videoUrl && isSafeMediaUrl(track.videoUrl)) {
+      if (track.videoUrl && isPlayableClientMediaUrl(track.videoUrl)) {
         set({ mediaMode: "video" });
       }
     } else {
@@ -532,7 +662,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   setMediaError: (err) => set({ mediaError: err }),
 
   addToQueueNext: (mediaId) => {
-    if (!getMediaById(mediaId)) return;
+    if (!get().resolveTrack(mediaId)) return;
     set((state) => {
       const nextQueue = [...state.queue];
       const existingIdx = nextQueue.indexOf(mediaId);
@@ -554,7 +684,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   addToQueueEnd: (mediaId) => {
-    if (!getMediaById(mediaId)) return;
+    if (!get().resolveTrack(mediaId)) return;
     set((state) => {
       if (state.queue.includes(mediaId)) return state;
       return { queue: [...state.queue, mediaId] };
@@ -602,7 +732,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   saveProgress: (mediaId, positionSeconds, isCompleted = false) => {
-    const item = getMediaById(mediaId);
+    const item = get().resolveTrack(mediaId);
     if (!item || !Number.isFinite(positionSeconds) || positionSeconds < 0) return;
 
     const clamped = Math.min(Math.floor(positionSeconds), item.durationSeconds);
@@ -625,7 +755,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   addBookmark: (mediaId, timestampSeconds, note) => {
-    if (!getMediaById(mediaId)) return;
+    if (!get().resolveTrack(mediaId)) return;
     const cleanNote = sanitizeText(note, 500) || "Marcador salvo";
     const bookmark: UserBookmark = {
       id: `bm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -671,7 +801,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       coverUrl: "/media/covers/playlist-focus.svg",
       dominantColor: "#60A5FA",
       isPublic: false,
-      itemIds: initialItemIds.filter((id) => Boolean(getMediaById(id))),
+      itemIds: initialItemIds.filter((id) => Boolean(get().resolveTrack(id))),
       createdAt: now,
       updatedAt: now,
     };
@@ -682,7 +812,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   addTrackToPlaylist: (playlistId, mediaId) => {
-    if (!getMediaById(mediaId)) return;
+    if (!get().resolveTrack(mediaId)) return;
     set((state) => ({
       playlists: state.playlists.map((pl) =>
         pl.id === playlistId && !pl.itemIds.includes(mediaId)

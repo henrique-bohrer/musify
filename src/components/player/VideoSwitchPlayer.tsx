@@ -13,8 +13,9 @@ import {
   X,
 } from "lucide-react";
 import { IconButton, ScrubSlider } from "@/components/design-system";
-import { getMediaById } from "@/data/catalog";
-import { formatDuration, isSafeMediaUrl } from "@/lib/security/sanitize";
+import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
+import { isPlayableClientMediaUrl } from "@/lib/media/localMediaDb";
+import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 /**
@@ -59,8 +60,17 @@ export function VideoSwitchPlayer() {
     () => false
   );
 
-  const track = useMemo(() => getMediaById(currentTrackId)!, [currentTrackId]);
-  const hasSafeVideo = Boolean(track.videoUrl && isSafeMediaUrl(track.videoUrl));
+  const customItems = usePlayerStore((s) => s.customItems);
+  const track = useMemo(
+    () =>
+      customItems.find((m) => m.id === currentTrackId) ??
+      getMediaById(currentTrackId) ??
+      ENRICHED_CATALOG[0]!,
+    [currentTrackId, customItems]
+  );
+  const hasSafeVideo = Boolean(
+    track.videoUrl && isPlayableClientMediaUrl(track.videoUrl)
+  );
   const isVisible = mediaMode === "video" && hasSafeVideo;
 
   // Track native fullscreen & PiP exit events

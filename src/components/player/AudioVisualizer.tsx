@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, BarChart3, CircleDot } from "lucide-react";
 import { getSharedAudioElement } from "@/components/player/GlobalPlayer";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
-import { resolveSafeMediaUrl, safeHexColor } from "@/lib/security/sanitize";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
+import { safeHexColor } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { VisualizerMode } from "@/types/media";
 
@@ -50,7 +51,7 @@ export function AudioVisualizer({
 
   const safePrimary = safeHexColor(primaryColor, "#E8A85A");
   const safeSecondary = safeHexColor(secondaryColor, "#5C7CFA");
-  const safeCover = resolveSafeMediaUrl(coverUrl);
+  const safeCover = resolvePlayableClientUrl(coverUrl);
 
   // Track tab visibility to pause rAF loop and save CPU/battery
   useEffect(() => {

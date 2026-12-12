@@ -1,14 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Film, Heart, ListPlus, Mic2, Pause, Play, Plus } from "lucide-react";
+import Link from "next/link";
+import { Film, Heart, ListPlus, Mic2, Pause, Play, Plus, Upload } from "lucide-react";
 import { FormatBadge, GlassPanel, MediaCard } from "@/components/design-system";
 import { COLLECTIONS, CREATORS, getMediaByType } from "@/data/catalog";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export default function MusicPage() {
-  const allMusic = useMemo(() => getMediaByType("music"), []);
+  const customItems = usePlayerStore((s) => s.customItems);
+  const allMusic = useMemo(
+    () => [
+      ...customItems.filter((m) => m.type === "music"),
+      ...getMediaByType("music"),
+    ],
+    [customItems]
+  );
   const albums = useMemo(
     () => COLLECTIONS.filter((c) => c.type === "album" || c.type === "single"),
     []
@@ -59,8 +68,15 @@ export default function MusicPage() {
           </p>
         </div>
 
-        {/* Genre Pills */}
-        <div className="flex flex-wrap gap-2">
+        {/* Genre Pills + Import shortcut */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/import"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/15 px-3.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-400/25"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importar MP3/MP4
+          </Link>
           {genres.map((genre) => (
             <button
               key={genre}
@@ -211,7 +227,7 @@ export default function MusicPage() {
 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={resolveSafeMediaUrl(track.resolvedCoverUrl)}
+                  src={resolvePlayableClientUrl(track.resolvedCoverUrl)}
                   alt={track.title}
                   className="h-11 w-11 shrink-0 rounded-lg object-cover"
                 />

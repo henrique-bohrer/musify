@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Maximize2, Minimize2, Pause, Play, X } from "lucide-react";
+import { Loader2, Maximize2, Minimize2, Pause, Play, Sparkles, X } from "lucide-react";
 import { IconButton } from "@/components/design-system";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
-import { getMediaById } from "@/data/catalog";
-import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
+import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
+import { buildSynchronizedLyricsObject } from "@/lib/media/lrcParser";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
+import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import type { LyricLine } from "@/types/media";
 
 export interface LyricsPanelProps {
   variant: "drawer" | "fullscreen";
@@ -15,6 +18,7 @@ export interface LyricsPanelProps {
 
 export function LyricsPanel({ variant }: LyricsPanelProps) {
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const customItems = usePlayerStore((s) => s.customItems);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isLyricsFullscreen = usePlayerStore((s) => s.isLyricsFullscreen);
@@ -23,13 +27,61 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const setLyricsFullscreen = usePlayerStore((s) => s.setLyricsFullscreen);
   const setContextPanel = usePlayerStore((s) => s.setContextPanel);
+  const attachLyricsToTrack = usePlayerStore((s) => s.attachLyricsToTrack);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const userScrollingUntilRef = useRef<number>(0);
+  const [searchingLrc, setSearchingLrc] = useState(false);
+  const [lrcStatus, setLrcStatus] = useState<string | null>(null);
 
-  const track = useMemo(() => getMediaById(currentTrackId)!, [currentTrackId]);
+  const track = useMemo(
+    () =>
+      customItems.find((m) => m.id === currentTrackId) ??
+      getMediaById(currentTrackId) ??
+      ENRICHED_CATALOG[0]!,
+    [currentTrackId, customItems]
+  );
   const lines = useMemo(() => track.lyrics?.lines ?? [], [track]);
   const currentMs = currentTime * 1000;
+
+  const handleFetchFromLrcLib = async () => {
+    setSearchingLrc(true);
+    setLrcStatus(null);
+    try {
+      const params = new URLSearchParams({
+        trackName: track.title,
+        artistName:
+          track.creator.name === "Biblioteca Local" ? "" : track.creator.name,
+        duration: String(track.durationSeconds),
+      });
+      const res = await fetch(`/api/lyrics/search?${params.toString()}`);
+      const data = (await res.json()) as {
+        found?: boolean;
+        isSynced?: boolean;
+        lines?: LyricLine[];
+        attribution?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setLrcStatus(data.error ?? "Não foi possível consultar o LRCLIB.");
+      } else if (data.found && Array.isArray(data.lines) && data.lines.length > 0) {
+        const lyricsObj = buildSynchronizedLyricsObject(
+          track.id,
+          data.lines,
+          Boolean(data.isSynced),
+          data.attribution ?? "LRCLIB"
+        );
+        await attachLyricsToTrack(track.id, lyricsObj);
+        setLrcStatus("Letra carregada e salva!");
+      } else {
+        setLrcStatus("Nenhuma letra encontrada no LRCLIB para esta faixa.");
+      }
+    } catch {
+      setLrcStatus("Erro ao buscar letra no LRCLIB.");
+    } finally {
+      setSearchingLrc(false);
+    }
+  };
 
   // Determine exact active lyric index
   const activeIndex = useMemo(() => {
@@ -137,12 +189,28 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
             })}
           </div>
         ) : (
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs text-[#9CA4B8]">
-            <p>Letras sincronizadas não disponíveis para este formato.</p>
+          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs text-[#9CA4B8]">
+            <p>Esta faixa ainda não possui letra sincronizada anexada.</p>
+            {track.type === "music" && (
+              <button
+                type="button"
+                disabled={searchingLrc}
+                onClick={handleFetchFromLrcLib}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20 disabled:opacity-50"
+              >
+                {searchingLrc ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--ambient-primary)]" />
+                )}
+                Buscar letra sincronizada (LRCLIB)
+              </button>
+            )}
+            {lrcStatus && <p className="text-[11px] text-amber-200">{lrcStatus}</p>}
             <button
               type="button"
               onClick={() => setContextPanel("chapters")}
-              className="mt-2 font-medium text-[var(--ambient-primary)] hover:underline"
+              className="block font-medium text-[var(--ambient-primary)] hover:underline"
             >
               Ver capítulos e marcadores →
             </button>
@@ -174,7 +242,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={resolveSafeMediaUrl(track.resolvedCoverUrl)}
+                src={resolvePlayableClientUrl(track.resolvedCoverUrl)}
                 alt={track.title}
                 className="h-11 w-11 rounded-xl object-cover ring-1 ring-white/20"
               />

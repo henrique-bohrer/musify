@@ -24,10 +24,15 @@ import {
   VolumeX,
 } from "lucide-react";
 import { FormatBadge, IconButton, ScrubSlider } from "@/components/design-system";
-import { getMediaById } from "@/data/catalog";
+import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { ensureClientSession, syncProgressToServer } from "@/lib/api/clientSync";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
-import { formatDuration, isSafeMediaUrl, resolveSafeMediaUrl } from "@/lib/security/sanitize";
+import {
+  isPlayableClientMediaUrl,
+  resolvePlayableClientUrl,
+} from "@/lib/media/localMediaDb";
+import { spotifyWebPlayback } from "@/lib/spotify/webPlaybackEngine";
+import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { PlaybackRate } from "@/types/media";
 
@@ -91,12 +96,22 @@ export function GlobalPlayer() {
       ? Math.max(0, Math.ceil((sleepTimerEndsAt - sleepTickMs) / 1000))
       : null;
 
-  const track = useMemo(() => getMediaById(currentTrackId)!, [currentTrackId]);
+  const customItems = usePlayerStore((s) => s.customItems);
+  const track = useMemo(
+    () =>
+      customItems.find((m) => m.id === currentTrackId) ??
+      getMediaById(currentTrackId) ??
+      ENRICHED_CATALOG[0]!,
+    [currentTrackId, customItems]
+  );
   const isLiked = likedIds.includes(track.id);
+  const isSpotifyTrack = track.source === "spotify" && Boolean(track.spotifyUri);
   const isSpokenFormat =
     track.type === "podcast_episode" || track.type === "audiobook_chapter";
-  const hasVideo = Boolean(track.videoUrl && isSafeMediaUrl(track.videoUrl));
-  const coverSrc = resolveSafeMediaUrl(track.resolvedCoverUrl);
+  const hasVideo = Boolean(track.videoUrl && isPlayableClientMediaUrl(track.videoUrl));
+  const coverSrc = resolvePlayableClientUrl(track.resolvedCoverUrl);
+
+  const lastStartedSpotifyUriRef = useRef<string | null>(null);
 
   // Hydrate persisted progress/playlists/bookmarks & bootstrap secure HttpOnly session once
   useEffect(() => {
@@ -112,30 +127,98 @@ export function GlobalPlayer() {
     };
   }, []);
 
-  // Load new track source safely
+  // Load new track source safely (skip HTML5 audio source swap for Spotify Web Playback SDK tracks)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (!isSafeMediaUrl(track.audioUrl)) {
+    if (isSpotifyTrack) {
+      if (!audio.paused) audio.pause();
+      return;
+    }
+
+    // Pause Spotify Web Playback SDK when switching back to local/catalog tracks
+    if (lastStartedSpotifyUriRef.current) {
+      lastStartedSpotifyUriRef.current = null;
+      void spotifyWebPlayback.pause();
+    }
+
+    if (!isPlayableClientMediaUrl(track.audioUrl)) {
       setMediaError("Fonte de áudio bloqueada por validação de segurança.");
       setIsPlaying(false);
       return;
     }
 
-    const expectedPath = new URL(track.audioUrl, window.location.origin).href;
+    const expectedPath = track.audioUrl.startsWith("blob:")
+      ? track.audioUrl
+      : new URL(track.audioUrl, window.location.origin).href;
     if (audio.src !== expectedPath) {
       audio.src = track.audioUrl;
       audio.load();
     }
     audio.playbackRate = playbackRate;
     audio.volume = isMuted ? 0 : volume;
-  }, [track.audioUrl, playbackRate, volume, isMuted, setMediaError, setIsPlaying]);
+  }, [track.audioUrl, isSpotifyTrack, playbackRate, volume, isMuted, setMediaError, setIsPlaying]);
 
-  // Apply explicit seek requests cleanly
+  // Spotify Web Playback SDK controller (when active track is from Spotify)
+  useEffect(() => {
+    if (!isSpotifyTrack || !track.spotifyUri) return;
+
+    const uri = track.spotifyUri;
+    if (isPlaying) {
+      if (lastStartedSpotifyUriRef.current !== uri) {
+        lastStartedSpotifyUriRef.current = uri;
+        const startMs = Math.floor(usePlayerStore.getState().currentTime * 1000);
+        void spotifyWebPlayback.playUri(uri, startMs).then((res) => {
+          if (!res.ok && res.error) {
+            setMediaError(res.error);
+            setIsPlaying(false);
+            lastStartedSpotifyUriRef.current = null;
+          }
+        });
+      } else {
+        void spotifyWebPlayback.resume();
+      }
+    } else if (lastStartedSpotifyUriRef.current === uri) {
+      void spotifyWebPlayback.pause();
+    }
+  }, [isSpotifyTrack, track.spotifyUri, isPlaying, setMediaError, setIsPlaying]);
+
+  // Sync Spotify Web Playback SDK seek, volume & progress ticker
+  useEffect(() => {
+    if (!isSpotifyTrack) return;
+    void spotifyWebPlayback.setVolume(isMuted ? 0 : volume);
+  }, [isSpotifyTrack, volume, isMuted]);
+
+  useEffect(() => {
+    if (!isSpotifyTrack || !seekRequest) return;
+    void spotifyWebPlayback.seek(seekRequest.time * 1000);
+    clearSeekRequest();
+  }, [isSpotifyTrack, seekRequest, clearSeekRequest]);
+
+  useEffect(() => {
+    if (!isSpotifyTrack || !isPlaying) return;
+    const id = window.setInterval(() => {
+      const snap = spotifyWebPlayback.getSnapshot();
+      if (snap.durationMs > 0) {
+        setDuration(Math.round(snap.durationMs / 1000));
+      }
+      if (!snap.isPaused) {
+        setCurrentTime(
+          Math.min(
+            usePlayerStore.getState().duration,
+            usePlayerStore.getState().currentTime + 0.5
+          )
+        );
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [isSpotifyTrack, isPlaying, setCurrentTime, setDuration]);
+
+  // Apply explicit seek requests cleanly (HTML5 audio)
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !seekRequest || mediaMode === "video") return;
+    if (!audio || !seekRequest || mediaMode === "video" || isSpotifyTrack) return;
 
     const applySeek = () => {
       try {
@@ -157,14 +240,14 @@ export function GlobalPlayer() {
       return () => audio.removeEventListener("loadedmetadata", onLoaded);
     }
     return undefined;
-  }, [seekRequest, mediaMode, clearSeekRequest]);
+  }, [seekRequest, mediaMode, isSpotifyTrack, clearSeekRequest]);
 
   // Sync play/pause state with HTMLAudioElement (paused when video mode owns playback)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (mediaMode === "video") {
+    if (mediaMode === "video" || isSpotifyTrack) {
       if (!audio.paused) audio.pause();
       return;
     }
@@ -188,7 +271,7 @@ export function GlobalPlayer() {
         saveProgress(track.id, audio.currentTime);
       }
     }
-  }, [isPlaying, mediaMode, track.id, saveProgress, setIsPlaying, setMediaError]);
+  }, [isPlaying, mediaMode, isSpotifyTrack, track.id, saveProgress, setIsPlaying, setMediaError]);
 
   // Keep volume & playbackRate synced
   useEffect(() => {

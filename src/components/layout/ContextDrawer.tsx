@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, BookmarkPlus, ListMusic, Mic2, Trash2, X } from "lucide-react";
 import { LyricsPanel } from "@/components/player/LyricsPanel";
 import { QueuePanel } from "@/components/player/QueuePanel";
-import { getMediaById } from "@/data/catalog";
+import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -13,6 +13,7 @@ export function ContextDrawer() {
   const contextPanel = usePlayerStore((s) => s.contextPanel);
   const setContextPanel = usePlayerStore((s) => s.setContextPanel);
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const customItems = usePlayerStore((s) => s.customItems);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
   const bookmarks = usePlayerStore((s) => s.bookmarks);
@@ -20,7 +21,10 @@ export function ContextDrawer() {
   const removeBookmark = usePlayerStore((s) => s.removeBookmark);
 
   const [bookmarkNote, setBookmarkNote] = useState("");
-  const track = getMediaById(currentTrackId)!;
+  const track =
+    customItems.find((m) => m.id === currentTrackId) ??
+    getMediaById(currentTrackId) ??
+    ENRICHED_CATALOG[0]!;
   const trackBookmarks = bookmarks.filter((b) => b.mediaItemId === track.id);
 
   const handleAddBookmark = (e: React.FormEvent) => {

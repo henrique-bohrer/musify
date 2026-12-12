@@ -9,12 +9,16 @@ import { GlobalPlayer } from "@/components/player/GlobalPlayer";
 import { LyricsPanel } from "@/components/player/LyricsPanel";
 import { SleepTimerModal } from "@/components/player/SleepTimerModal";
 import { VideoSwitchPlayer } from "@/components/player/VideoSwitchPlayer";
-import { getMediaById } from "@/data/catalog";
+import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
-  const track = getMediaById(currentTrackId)!;
+  const customItems = usePlayerStore((s) => s.customItems);
+  const track =
+    customItems.find((m) => m.id === currentTrackId) ??
+    getMediaById(currentTrackId) ??
+    ENRICHED_CATALOG[0]!;
 
   return (
     <div className="relative min-h-screen">

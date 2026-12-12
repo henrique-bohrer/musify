@@ -70,6 +70,9 @@ export interface MediaItem {
   description?: string;
   playCount: number;
   isExplicit?: boolean;
+  source?: "catalog" | "local" | "spotify";
+  spotifyUri?: string;
+  externalUrl?: string;
 }
 
 export interface EnrichedMediaItem extends MediaItem {

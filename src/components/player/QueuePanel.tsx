@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Play, Trash2, X } from "lucide-react";
 import { getMediaById } from "@/data/catalog";
-import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
+import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export function QueuePanel() {
   const queue = usePlayerStore((s) => s.queue);
   const queueIndex = usePlayerStore((s) => s.queueIndex);
+  const customItems = usePlayerStore((s) => s.customItems);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const reorderQueue = usePlayerStore((s) => s.reorderQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
@@ -42,7 +44,8 @@ export function QueuePanel() {
 
       <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
         {queue.map((id, index) => {
-          const item = getMediaById(id);
+          const item =
+            customItems.find((m) => m.id === id) ?? getMediaById(id);
           if (!item) return null;
           const isCurrent = index === queueIndex;
           const isDropTarget = overIndex === index && dragIndex !== index;
@@ -92,7 +95,7 @@ export function QueuePanel() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={resolveSafeMediaUrl(item.resolvedCoverUrl)}
+                  src={resolvePlayableClientUrl(item.resolvedCoverUrl)}
                   alt={item.title}
                   className="h-full w-full object-cover"
                 />

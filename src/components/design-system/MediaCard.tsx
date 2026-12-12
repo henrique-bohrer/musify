@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { Film, Pause, Play } from "lucide-react";
 import type { EnrichedMediaItem } from "@/types/media";
-import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
+import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
+import { formatDuration } from "@/lib/security/sanitize";
 import { FormatBadge } from "./FormatBadge";
 
 export interface MediaCardProps {
@@ -23,7 +24,7 @@ export function MediaCard({
   onPlay,
   onSelect,
 }: MediaCardProps) {
-  const coverSrc = resolveSafeMediaUrl(item.resolvedCoverUrl);
+  const coverSrc = resolvePlayableClientUrl(item.resolvedCoverUrl);
   const hasProgress =
     typeof progressSeconds === "number" &&
     progressSeconds > 0 &&
