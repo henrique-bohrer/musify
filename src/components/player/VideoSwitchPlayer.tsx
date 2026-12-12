@@ -1,0 +1,321 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Headphones,
+  Maximize,
+  Minimize,
+  Pause,
+  PictureInPicture2,
+  Play,
+  RectangleHorizontal,
+  X,
+} from "lucide-react";
+import { IconButton, ScrubSlider } from "@/components/design-system";
+import { getMediaById } from "@/data/catalog";
+import { formatDuration, isSafeMediaUrl } from "@/lib/security/sanitize";
+import { usePlayerStore } from "@/store/usePlayerStore";
+
+/**
+ * Synchronized Audio <-> Video Clip Switcher.
+ * - Captures exact timestamp on switch so playback continues on the same millisecond.
+ * - Supports Docked mode, Theater mode, Native Fullscreen API, and Picture-in-Picture (PiP).
+ */
+export function VideoSwitchPlayer() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const didSyncInitialTimeRef = useRef(false);
+
+  const currentTrackId = usePlayerStore((s) => s.currentTrackId);
+  const mediaMode = usePlayerStore((s) => s.mediaMode);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const duration = usePlayerStore((s) => s.duration);
+  const volume = usePlayerStore((s) => s.volume);
+  const isMuted = usePlayerStore((s) => s.isMuted);
+  const playbackRate = usePlayerStore((s) => s.playbackRate);
+  const seekRequest = usePlayerStore((s) => s.seekRequest);
+
+  const setMediaMode = usePlayerStore((s) => s.setMediaMode);
+  const setCurrentTime = usePlayerStore((s) => s.setCurrentTime);
+  const setDuration = usePlayerStore((s) => s.setDuration);
+  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
+  const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const requestSeek = usePlayerStore((s) => s.requestSeek);
+  const clearSeekRequest = usePlayerStore((s) => s.clearSeekRequest);
+  const nextTrack = usePlayerStore((s) => s.nextTrack);
+  const saveProgress = usePlayerStore((s) => s.saveProgress);
+
+  const [isTheater, setIsTheater] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPiPActive, setIsPiPActive] = useState(false);
+  const pipSupported = useSyncExternalStore(
+    () => () => {},
+    () =>
+      typeof document !== "undefined" &&
+      "pictureInPictureEnabled" in document &&
+      Boolean(document.pictureInPictureEnabled),
+    () => false
+  );
+
+  const track = useMemo(() => getMediaById(currentTrackId)!, [currentTrackId]);
+  const hasSafeVideo = Boolean(track.videoUrl && isSafeMediaUrl(track.videoUrl));
+  const isVisible = mediaMode === "video" && hasSafeVideo;
+
+  // Track native fullscreen & PiP exit events
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === containerRef.current);
+    };
+    const video = videoRef.current;
+    const onLeavePiP = () => setIsPiPActive(false);
+
+    document.addEventListener("fullscreenchange", onFsChange);
+    video?.addEventListener("leavepictureinpicture", onLeavePiP);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      video?.removeEventListener("leavepictureinpicture", onLeavePiP);
+    };
+  }, [isVisible]);
+
+  // Reset initial sync flag when track or visibility changes
+  useEffect(() => {
+    didSyncInitialTimeRef.current = false;
+  }, [track.id, isVisible]);
+
+  // Synchronize volume & playbackRate with HTMLVideoElement
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isVisible) return;
+    video.volume = isMuted ? 0 : volume;
+    video.muted = isMuted;
+    video.playbackRate = playbackRate;
+  }, [volume, isMuted, playbackRate, isVisible]);
+
+  // Sync play/pause state with HTMLVideoElement
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isVisible) return;
+
+    if (isPlaying) {
+      video.play().catch(() => {
+        setIsPlaying(false);
+      });
+    } else if (!video.paused) {
+      video.pause();
+    }
+  }, [isPlaying, isVisible, setIsPlaying]);
+
+  // Apply external seek requests (scrubber / lyrics / keyboard arrows) to <video>
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isVisible || !seekRequest) return;
+    try {
+      video.currentTime = seekRequest.time;
+    } catch {
+      // Ignore if metadata not ready
+    }
+    clearSeekRequest();
+  }, [seekRequest, isVisible, clearSeekRequest]);
+
+  // Switch seamlessly back to Audio preserving the exact timestamp
+  const switchBackToAudio = () => {
+    const video = videoRef.current;
+    const exactTime = video ? video.currentTime : currentTime;
+    if (document.pictureInPictureElement === video) {
+      document.exitPictureInPicture().catch(() => {});
+    }
+    if (document.fullscreenElement === containerRef.current) {
+      document.exitFullscreen().catch(() => {});
+    }
+    requestSeek(exactTime);
+    setMediaMode("audio");
+  };
+
+  const toggleFullscreen = async () => {
+    const container = containerRef.current;
+    if (!container) return;
+    try {
+      if (document.fullscreenElement === container) {
+        await document.exitFullscreen();
+      } else {
+        await container.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen denial gracefully
+    }
+  };
+
+  const togglePiP = async () => {
+    const video = videoRef.current;
+    if (!video || !pipSupported) return;
+    try {
+      if (document.pictureInPictureElement === video) {
+        await document.exitPictureInPicture();
+        setIsPiPActive(false);
+      } else {
+        await video.requestPictureInPicture();
+        setIsPiPActive(true);
+      }
+    } catch {
+      // Ignore PiP denial gracefully
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isVisible && track.videoUrl && (
+        <motion.div
+          initial={{ opacity: 0, y: 24, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 24, scale: 0.96 }}
+          transition={{ type: "spring", stiffness: 320, damping: 30 }}
+          className={
+            isTheater
+              ? "fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-4 backdrop-blur-xl md:p-8"
+              : "fixed bottom-[104px] right-4 z-40 w-[calc(100%-32px)] max-w-[520px]"
+          }
+        >
+          <div
+            ref={containerRef}
+            className={[
+              "glass-elevated flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0B0D12]",
+              isTheater ? "w-full max-w-5xl" : "w-full shadow-2xl",
+            ].join(" ")}
+          >
+            {/* Header bar */}
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-semibold text-white">
+                  {track.title} · Videoclipe Oficial
+                </p>
+                <p className="truncate text-[11px] text-[#9CA4B8]">
+                  {track.creator.name} · Sincronizado no timestamp exato
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={switchBackToAudio}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/20"
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                  Áudio
+                </button>
+                <IconButton
+                  label={isTheater ? "Sair do modo teatro" : "Modo teatro"}
+                  active={isTheater}
+                  size="sm"
+                  onClick={() => setIsTheater((v) => !v)}
+                >
+                  <RectangleHorizontal className="h-4 w-4" />
+                </IconButton>
+                {pipSupported && (
+                  <IconButton
+                    label="Picture-in-Picture (PiP)"
+                    active={isPiPActive}
+                    size="sm"
+                    onClick={togglePiP}
+                  >
+                    <PictureInPicture2 className="h-4 w-4" />
+                  </IconButton>
+                )}
+                <IconButton
+                  label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                  active={isFullscreen}
+                  size="sm"
+                  onClick={toggleFullscreen}
+                >
+                  {isFullscreen ? (
+                    <Minimize className="h-4 w-4" />
+                  ) : (
+                    <Maximize className="h-4 w-4" />
+                  )}
+                </IconButton>
+                <IconButton
+                  label="Fechar vídeo e continuar no áudio"
+                  size="sm"
+                  onClick={switchBackToAudio}
+                >
+                  <X className="h-4 w-4" />
+                </IconButton>
+              </div>
+            </div>
+
+            {/* Video viewport */}
+            <div className="relative aspect-video w-full bg-black">
+              <video
+                ref={videoRef}
+                src={track.videoUrl}
+                playsInline
+                preload="auto"
+                onLoadedMetadata={(e) => {
+                  const vid = e.currentTarget;
+                  if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                    setDuration(vid.duration);
+                  }
+                  if (!didSyncInitialTimeRef.current) {
+                    didSyncInitialTimeRef.current = true;
+                    const targetTime = usePlayerStore.getState().currentTime;
+                    if (targetTime > 0 && targetTime < vid.duration) {
+                      vid.currentTime = targetTime;
+                    }
+                    vid.volume = isMuted ? 0 : volume;
+                    vid.muted = isMuted;
+                    vid.playbackRate = playbackRate;
+                    if (usePlayerStore.getState().isPlaying) {
+                      vid.play().catch(() => {});
+                    }
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  setCurrentTime(e.currentTarget.currentTime);
+                }}
+                onEnded={() => {
+                  saveProgress(track.id, duration, true);
+                  nextTrack();
+                }}
+                onClick={togglePlay}
+                className="h-full w-full cursor-pointer object-contain"
+              />
+            </div>
+
+            {/* Quick playback bar inside Video Player */}
+            <div className="flex items-center gap-3 bg-[#0E1119]/90 px-4 py-2.5">
+              <IconButton
+                label={isPlaying ? "Pausar vídeo" : "Reproduzir vídeo"}
+                variant="accent"
+                size="sm"
+                onClick={togglePlay}
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                )}
+              </IconButton>
+              <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+                {formatDuration(currentTime)}
+              </span>
+              <ScrubSlider
+                ariaLabel="Progresso do videoclipe"
+                value={currentTime}
+                max={duration}
+                showTimePreview
+                onChange={(t) => {
+                  if (videoRef.current) videoRef.current.currentTime = t;
+                  setCurrentTime(t);
+                }}
+              />
+              <span className="w-10 font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+                {formatDuration(duration)}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

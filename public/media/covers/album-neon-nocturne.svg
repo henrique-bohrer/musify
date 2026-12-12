@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0C1424"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bgGrad)"/>
+  <rect width="600" height="600" fill="url(#glow)"/>
+  
+        <path d="M0 320 Q150 180 300 300 T600 280 L600 600 L0 600 Z" fill="url(#g1)" opacity="0.55"/>
+        <path d="M0 360 Q180 240 340 350 T600 320" stroke="#38BDF8" stroke-width="5" fill="none" opacity="0.9"/>
+        <path d="M0 390 Q200 290 360 390 T600 365" stroke="#6366F1" stroke-width="3" fill="none" opacity="0.7"/>
+      
+  <rect x="0" y="430" width="600" height="170" fill="#0B0D12" opacity="0.52"/>
+  <text x="48" y="505" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="700" letter-spacing="4" fill="#F4F6FB">NOCTURNE</text>
+  <text x="50" y="544" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="500" letter-spacing="3" fill="#9CA4B8">KAIRO SYNTH</text>
+</svg>
