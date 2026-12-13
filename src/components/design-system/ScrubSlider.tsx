@@ -120,7 +120,7 @@ export function ScrubSlider({
       )}
 
       {/* Rail */}
-      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/14 transition-[height] duration-150 group-hover:h-2">
+      <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/15 transition-[height] duration-150 group-hover:h-1.5">
         {/* Hover ghost preview */}
         {hoverPercent !== null && (
           <div
@@ -130,17 +130,14 @@ export function ScrubSlider({
         )}
         {/* Active progress */}
         <div
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{
-            width: `${progressPercent}%`,
-            background: "linear-gradient(90deg, var(--ambient-primary), #ffffff)",
-          }}
+          className="absolute inset-y-0 left-0 rounded-full bg-[#FA2D48]"
+          style={{ width: `${progressPercent}%` }}
         />
       </div>
 
-      {/* Tactile thumb */}
+      {/* Crisp understated thumb */}
       <div
-        className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_12px_var(--ambient-primary)] transition-transform duration-150 group-hover:scale-110"
+        className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 rounded-full bg-white opacity-0 shadow transition-opacity duration-150 group-hover:opacity-100"
         style={{
           left: `${progressPercent}%`,
           opacity: isDragging ? 1 : undefined,

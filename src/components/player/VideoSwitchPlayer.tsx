@@ -198,10 +198,10 @@ export function VideoSwitchPlayer() {
             <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
               <div className="min-w-0">
                 <p className="truncate font-display text-sm font-semibold text-white">
-                  {track.title} · Videoclipe Oficial
+                  {track.title}
                 </p>
-                <p className="truncate text-[11px] text-[#9CA4B8]">
-                  {track.creator.name} · Sincronizado no timestamp exato
+                <p className="truncate text-[11px] text-[#A1A1AA]">
+                  {track.creator.name} · Videoclipe
                 </p>
               </div>
 

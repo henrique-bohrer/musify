@@ -1,11 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   Compass,
-  Disc3,
   Library,
   Mic,
   Music2,
@@ -15,94 +15,135 @@ import {
   Search,
   Upload,
 } from "lucide-react";
+import { resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
-const NAV_ITEMS = [
+const EXPLORE_ITEMS = [
   { href: "/", label: "Início", icon: Compass },
   { href: "/music", label: "Músicas", icon: Music2 },
   { href: "/podcasts", label: "Podcasts", icon: Mic },
   { href: "/audiobooks", label: "Audiolivros", icon: BookOpen },
-  { href: "/search", label: "Buscar", icon: Search },
+];
+
+const LIBRARY_ITEMS = [
   { href: "/library", label: "Biblioteca", icon: Library },
-  { href: "/import", label: "Importar Mídia", icon: Upload },
+  { href: "/import", label: "Importar", icon: Upload },
   { href: "/spotify", label: "Spotify", icon: Radio },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const collapsed = usePlayerStore((s) => s.isSidebarCollapsed);
   const toggleCollapsed = usePlayerStore((s) => s.toggleSidebarCollapsed);
   const playlists = usePlayerStore((s) => s.playlists);
   const playTrack = usePlayerStore((s) => s.playTrack);
+  const [quickQuery, setQuickQuery] = useState("");
+
+  const handleQuickSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = quickQuery.trim();
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+  };
 
   return (
     <aside
       aria-label="Navegação principal"
       className={[
-        "glass-subtle hidden h-[calc(100vh-110px)] shrink-0 flex-col justify-between rounded-2xl p-3 transition-[width] duration-300 lg:flex",
-        collapsed ? "w-[74px]" : "w-[244px]",
+        "hidden h-full shrink-0 flex-col border-r border-white/[0.08] bg-[#161619] pb-[84px] transition-[width] duration-200 lg:flex",
+        collapsed ? "w-[68px]" : "w-[248px]",
       ].join(" ")}
     >
-      <div className="flex flex-col gap-6 overflow-hidden">
-        {/* Brand header */}
-        <div className="flex items-center justify-between px-1.5 pt-1">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#0B0D12] shadow-lg"
-              style={{
-                background:
-                  "linear-gradient(135deg, var(--ambient-primary), #ffffff)",
-              }}
-            >
-              <Disc3 className="h-5 w-5" />
+      {/* Top wordmark */}
+      <div className="flex h-14 items-center justify-between px-4">
+        <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#FA2D48] font-display text-sm font-black text-white">
+            M
+          </span>
+          {!collapsed && (
+            <span className="font-display text-[17px] font-bold tracking-tight text-[#F5F5F7]">
+              Musify
             </span>
-            {!collapsed && (
-              <div className="truncate">
-                <span className="block font-display text-base font-bold tracking-tight text-white">
-                  Musify
-                </span>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-[#9CA4B8]">
-                  Acoustic
-                </span>
-              </div>
-            )}
-          </Link>
+          )}
+        </Link>
 
-          <button
-            type="button"
-            aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
-            onClick={toggleCollapsed}
-            className="rounded-lg p-1.5 text-[#9CA4B8] transition hover:bg-white/10 hover:text-white"
+        <button
+          type="button"
+          aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+          onClick={toggleCollapsed}
+          className="rounded-md p-1.5 text-[#71717A] transition hover:bg-white/[0.06] hover:text-white"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+
+      {/* Apple Music style integrated quick search */}
+      {!collapsed ? (
+        <form onSubmit={handleQuickSearch} className="px-3 pb-3">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={quickQuery}
+              maxLength={100}
+              onChange={(e) => setQuickQuery(e.target.value)}
+              placeholder="Buscar"
+              aria-label="Busca rápida"
+              className="w-full rounded-lg border border-white/[0.08] bg-[#111113] py-1.5 pl-8 pr-2.5 text-xs text-[#F5F5F7] placeholder:text-[#71717A] focus:border-[#FA2D48]/70 focus:outline-none"
+            />
+          </div>
+        </form>
+      ) : (
+        <div className="px-3 pb-3">
+          <Link
+            href="/search"
+            title="Buscar"
+            className={[
+              "flex h-9 w-full items-center justify-center rounded-lg transition",
+              pathname.startsWith("/search")
+                ? "bg-white/[0.1] text-[#FA2D48]"
+                : "text-[#A1A1AA] hover:bg-white/[0.06] hover:text-white",
+            ].join(" ")}
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
+            <Search className="h-4 w-4" />
+          </Link>
         </div>
+      )}
 
-        {/* Navigation links */}
-        <nav className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active =
-              href === "/" ? pathname === "/" : pathname.startsWith(href);
+      {/* Scrollable navigation groups */}
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-1">
+        {/* Explore group */}
+        <nav className="space-y-0.5">
+          {!collapsed && (
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-[#71717A]">
+              Explorar
+            </p>
+          )}
+          {EXPLORE_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
                 title={collapsed ? label : undefined}
                 className={[
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
                   active
-                    ? "bg-white/12 text-white shadow-inner ring-1 ring-white/15"
-                    : "text-[#9CA4B8] hover:bg-white/[0.06] hover:text-white",
+                    ? "bg-white/[0.09] text-white"
+                    : "text-[#D4D4D8] hover:bg-white/[0.05] hover:text-white",
                 ].join(" ")}
               >
                 <Icon
                   className={[
-                    "h-4.5 w-4.5 shrink-0",
-                    active ? "text-[var(--ambient-primary)]" : "",
+                    "h-4 w-4 shrink-0",
+                    active ? "text-[#FA2D48]" : "text-[#A1A1AA]",
                   ].join(" ")}
                 />
                 {!collapsed && <span className="truncate">{label}</span>}
@@ -111,43 +152,69 @@ export function Sidebar() {
           })}
         </nav>
 
-        {/* Quick Playlists */}
-        {!collapsed && (
-          <div className="flex flex-col gap-2 border-t border-white/8 pt-4">
-            <p className="px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[#697288]">
-              Suas Playlists
+        {/* Library group */}
+        <nav className="space-y-0.5">
+          {!collapsed && (
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-[#71717A]">
+              Sua Biblioteca
             </p>
-            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto pr-1">
-              {playlists.map((pl) => (
-                <button
-                  key={pl.id}
-                  type="button"
-                  onClick={() => {
-                    const firstId = pl.itemIds[0];
-                    if (firstId) playTrack(firstId, { queueIds: pl.itemIds });
-                  }}
-                  className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-[#9CA4B8] transition hover:bg-white/[0.06] hover:text-white"
-                >
-                  <span className="truncate">{pl.title}</span>
-                  <span className="ml-2 shrink-0 font-mono text-[10px] text-[#697288]">
-                    {pl.itemIds.length}
-                  </span>
-                </button>
-              ))}
-            </div>
+          )}
+          {LIBRARY_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                title={collapsed ? label : undefined}
+                className={[
+                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  active
+                    ? "bg-white/[0.09] text-white"
+                    : "text-[#D4D4D8] hover:bg-white/[0.05] hover:text-white",
+                ].join(" ")}
+              >
+                <Icon
+                  className={[
+                    "h-4 w-4 shrink-0",
+                    active ? "text-[#FA2D48]" : "text-[#A1A1AA]",
+                  ].join(" ")}
+                />
+                {!collapsed && <span className="truncate">{label}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Playlists with real mini-covers */}
+        {!collapsed && playlists.length > 0 && (
+          <div className="space-y-1 border-t border-white/[0.07] pt-4">
+            <p className="px-2.5 pb-1 text-[11px] font-semibold text-[#71717A]">
+              Playlists
+            </p>
+            {playlists.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => {
+                  const firstId = pl.itemIds[0];
+                  if (firstId) playTrack(firstId, { queueIds: pl.itemIds });
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-white/[0.05]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveSafeMediaUrl(pl.coverUrl)}
+                  alt=""
+                  className="h-7 w-7 shrink-0 rounded object-cover ring-1 ring-white/10"
+                />
+                <span className="truncate text-[13px] text-[#D4D4D8]">
+                  {pl.title}
+                </span>
+              </button>
+            ))}
           </div>
         )}
       </div>
-
-      {/* Shortcuts hint */}
-      {!collapsed && (
-        <div className="rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5 text-[11px] text-[#9CA4B8]">
-          <p className="font-medium text-white/90">Atalhos rápidos</p>
-          <p className="mt-1 font-mono text-[10px] text-[#697288]">
-            Espaço: Play · ←/→: Seek · M: Mudo · L: Letras
-          </p>
-        </div>
-      )}
     </aside>
   );
 }

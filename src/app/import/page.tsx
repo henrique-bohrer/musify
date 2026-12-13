@@ -383,25 +383,24 @@ export default function ImportMediaPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-3 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-xs font-medium text-white">
-            <HardDrive className="h-3.5 w-3.5 text-[var(--ambient-primary)]" />
-            Armazenamento Local Persistente (IndexedDB) + LRCLIB
-          </span>
-          <h1 className="mt-2 font-display text-3xl font-bold text-white">
-            Importar Suas Músicas &amp; Mídias
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+            Biblioteca Local
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
+            Importar Músicas e Mídias
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[#9CA4B8]">
-            Envie arquivos <span className="font-mono text-white">.mp3, .wav, .m4a, .ogg, .flac, .mp4</span> do seu dispositivo. O Musify lê capa/artista automaticamente, adapta o Ambient Glow, ativa o Visualizador Web Audio real e busca letras sincronizadas no LRCLIB.
+          <p className="mt-1 max-w-2xl text-sm text-[#A1A1AA]">
+            Envie seus arquivos MP3, WAV, M4A, OGG, FLAC ou MP4. Capa, artista e letras são preenchidos automaticamente e ficam salvos no seu aparelho.
           </p>
         </div>
 
         <GlassPanel variant="surface" className="flex items-center gap-3 px-4 py-2.5">
-          <HardDrive className="h-4 w-4 text-[var(--ambient-primary)]" />
+          <HardDrive className="h-4 w-4 text-[#FA2D48]" />
           <div className="text-xs">
             <p className="font-semibold text-white">{customItems.length} item(ns) salvo(s)</p>
-            <p className="font-mono text-[11px] text-[#9CA4B8]">{storageMb} MB no navegador</p>
+            <p className="font-mono text-[11px] text-[#A1A1AA]">{storageMb} MB no aparelho</p>
           </div>
         </GlassPanel>
       </header>
@@ -478,11 +477,11 @@ export default function ImportMediaPage() {
         <p className="mt-4 font-display text-base font-semibold text-white">
           Arraste músicas, podcasts, audiolivros ou videoclipes aqui
         </p>
-        <p className="mt-1 text-xs text-[#9CA4B8]">
-          1 arquivo abre o editor completo (capa, vídeo, .lrc) · vários arquivos importam em lote automaticamente
+        <p className="mt-1 text-xs text-[#A1A1AA]">
+          1 arquivo abre a edição de capa, vídeo e letra · vários arquivos importam em lote
         </p>
-        <p className="mt-2 font-mono text-[11px] text-[#697288]">
-          Validação por assinatura binária (magic bytes) · Máx. 120 MB por arquivo · Privado no seu dispositivo
+        <p className="mt-2 text-[11px] text-[#71717A]">
+          MP3, WAV, M4A, OGG, FLAC, MP4 ou WebM · até 120 MB por arquivo
         </p>
       </div>
 

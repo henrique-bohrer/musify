@@ -1,26 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0C1424"/>
-      <stop offset="100%" stop-color="#0B0D12"/>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A0F1D"/>
+      <stop offset="100%" stop-color="#1B2A52"/>
     </linearGradient>
-    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#6366F1"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
-    </radialGradient>
   </defs>
-  <rect width="600" height="600" fill="url(#bgGrad)"/>
-  <rect width="600" height="600" fill="url(#glow)"/>
-  
-        <path d="M0 320 Q150 180 300 300 T600 280 L600 600 L0 600 Z" fill="url(#g1)" opacity="0.55"/>
-        <path d="M0 360 Q180 240 340 350 T600 320" stroke="#38BDF8" stroke-width="5" fill="none" opacity="0.9"/>
-        <path d="M0 390 Q200 290 360 390 T600 365" stroke="#6366F1" stroke-width="3" fill="none" opacity="0.7"/>
-      
-  <rect x="0" y="430" width="600" height="170" fill="#0B0D12" opacity="0.52"/>
-  <text x="48" y="505" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="700" letter-spacing="4" fill="#F4F6FB">NOCTURNE</text>
-  <text x="50" y="544" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="500" letter-spacing="3" fill="#9CA4B8">KAIRO SYNTH</text>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <g fill="none" stroke="#60A5FA" stroke-opacity="0.85">
+    <path d="M-20 140 C140 60, 260 240, 420 140 S560 90, 620 150" stroke-width="2.5"/>
+    <path d="M-20 190 C140 110, 260 290, 420 190 S560 140, 620 200" stroke-width="2" stroke-opacity="0.65"/>
+    <path d="M-20 240 C140 160, 260 340, 420 240 S560 190, 620 250" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M-20 290 C140 210, 260 390, 420 290 S560 240, 620 300" stroke-width="1.2" stroke-opacity="0.3"/>
+  </g>
+  <rect x="44" y="420" width="120" height="120" fill="#38BDF8"/>
+  <circle cx="164" cy="480" r="60" fill="#0A0F1D"/>
+  <text x="255" y="476" font-family="system-ui, sans-serif" font-size="38" font-weight="800" letter-spacing="-1" fill="#F4F6FB">NOCTURNE</text>
+  <text x="258" y="508" font-family="ui-monospace, monospace" font-size="14" letter-spacing="3" fill="#93C5FD">KAIRO SYNTH · 02</text>
 </svg>

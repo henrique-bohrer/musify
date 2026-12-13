@@ -21,23 +21,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     ENRICHED_CATALOG[0]!;
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative flex h-screen w-full overflow-hidden">
       <AdaptiveBackdrop
         primaryColor={track.dominantColor}
         secondaryColor={track.secondaryColor}
-        intensity="medium"
+        intensity="subtle"
       />
 
-      <div className="mx-auto flex max-w-[1640px] gap-4 p-3 pb-[152px] lg:p-4 lg:pb-[108px]">
-        <Sidebar />
+      {/* Edge-to-edge anchored Sidebar */}
+      <Sidebar />
 
-        <main className="glass-subtle min-h-[calc(100vh-170px)] min-w-0 flex-1 overflow-y-auto rounded-2xl px-5 py-6 md:px-8 md:py-8 lg:h-[calc(100vh-110px)] lg:min-h-0">
-          {children}
-        </main>
+      {/* Main editorial scrolling viewport */}
+      <main className="min-w-0 flex-1 overflow-y-auto px-5 py-6 pb-[156px] md:px-9 md:py-8 lg:px-11 lg:pb-[104px]">
+        <div className="mx-auto w-full max-w-[1360px]">{children}</div>
+      </main>
 
-        <ContextDrawer />
-      </div>
+      {/* Edge-to-edge right contextual rail */}
+      <ContextDrawer />
 
+      {/* Docked full-width player & mobile nav */}
       <GlobalPlayer />
       <MobileNav />
       <VideoSwitchPlayer />

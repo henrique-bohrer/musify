@@ -1,26 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0E1322"/>
-      <stop offset="100%" stop-color="#0B0D12"/>
-    </linearGradient>
-    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#3B82F6"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
-      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="600" height="600" fill="url(#bgGrad)"/>
-  <rect width="600" height="600" fill="url(#glow)"/>
-  
-        <circle cx="300" cy="240" r="120" stroke="#FBBF24" stroke-width="2" fill="none" opacity="0.5"/>
-        <circle cx="300" cy="240" r="175" stroke="#3B82F6" stroke-width="1.5" stroke-dasharray="6 10" fill="none" opacity="0.45"/>
-        <polygon points="300,130 318,222 410,240 318,258 300,350 282,258 190,240 282,222" fill="url(#g1)" opacity="0.92"/>
-      
-  <rect x="0" y="430" width="600" height="170" fill="#0B0D12" opacity="0.52"/>
-  <text x="48" y="505" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="700" letter-spacing="4" fill="#F4F6FB">ARQUIVO</text>
-  <text x="50" y="544" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="500" letter-spacing="3" fill="#9CA4B8">DAS ESTRELAS</text>
+  <rect width="600" height="600" fill="#141C2F"/>
+  <rect x="28" y="28" width="544" height="544" fill="none" stroke="#EAB308" stroke-width="1.5" opacity="0.65"/>
+  <rect x="40" y="40" width="520" height="520" fill="none" stroke="#EAB308" stroke-width="0.75" opacity="0.35"/>
+  <g fill="#FDE68A" opacity="0.85">
+    <circle cx="150" cy="145" r="2.5"/>
+    <circle cx="448" cy="175" r="2"/>
+    <circle cx="482" cy="128" r="1.5"/>
+    <circle cx="118" cy="240" r="1.5"/>
+    <circle cx="412" cy="255" r="2.5"/>
+  </g>
+  <circle cx="300" cy="235" r="88" fill="none" stroke="#FBBF24" stroke-width="1.5"/>
+  <ellipse cx="300" cy="235" rx="145" ry="38" transform="rotate(-18 300 235)" fill="none" stroke="#FDE68A" stroke-width="1.5" opacity="0.8"/>
+  <circle cx="300" cy="235" r="18" fill="#FBBF24"/>
+  <text x="300" y="410" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#FEFCE8">O Arquivo das</text>
+  <text x="300" y="452" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="38" fill="#FDE047">Estrelas Silenciosas</text>
+  <text x="300" y="514" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="4" fill="#94A3B8">GABRIEL ALMEIDA</text>
 </svg>

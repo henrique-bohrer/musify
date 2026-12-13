@@ -26,10 +26,10 @@ export function GlassPanel({
   return (
     <div
       className={[
-        "rounded-2xl transition-colors duration-200",
+        "rounded-xl transition-colors duration-150",
         VARIANT_CLASSES[variant],
         interactive
-          ? "hover:border-white/20 hover:bg-white/[0.06] cursor-pointer"
+          ? "cursor-pointer hover:border-white/15 hover:bg-white/[0.05]"
           : "",
         className,
       ]

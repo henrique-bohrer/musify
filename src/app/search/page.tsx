@@ -18,8 +18,11 @@ const FILTER_TABS: { id: FilterTab; label: string }[] = [
 ];
 
 export default function SearchPage() {
-  const [rawQuery, setRawQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [rawQuery, setRawQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return sanitizeSearchQuery(new URLSearchParams(window.location.search).get("q") ?? "");
+  });
+  const [debouncedQuery, setDebouncedQuery] = useState(rawQuery);
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
 
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);

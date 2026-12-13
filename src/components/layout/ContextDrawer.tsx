@@ -42,7 +42,7 @@ export function ContextDrawer() {
           exit={{ x: 40, opacity: 0 }}
           transition={{ type: "spring", stiffness: 340, damping: 32 }}
           aria-label="Painel contextual"
-          className="glass-surface fixed inset-y-3 right-3 z-40 flex w-[calc(100%-24px)] max-w-[360px] flex-col rounded-2xl p-4 lg:static lg:h-[calc(100vh-110px)] lg:w-[340px] lg:shrink-0"
+          className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[360px] flex-col border-l border-white/[0.08] bg-[#161619] p-4 pb-[88px] lg:static lg:h-full lg:w-[336px] lg:shrink-0"
         >
           {/* Tabs header */}
           <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">

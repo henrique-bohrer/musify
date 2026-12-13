@@ -397,45 +397,32 @@ export function GlobalPlayer() {
         }}
       />
 
-      {/* Desktop Floating Glass Player Dock */}
+      {/* Desktop Full-Width Docked Player (Apple Music / SoundCloud restraint) */}
       <footer
         aria-label="Player global de mídia"
-        className="fixed inset-x-0 bottom-0 z-40 hidden px-4 pb-3 pt-1 lg:block"
+        className="dock-bar fixed inset-x-0 bottom-0 z-40 hidden h-[76px] px-5 lg:block"
       >
-        <div className="glass-elevated relative mx-auto flex h-[86px] max-w-[1600px] items-center justify-between gap-4 rounded-2xl px-4">
-          {/* Subtle ambient top highlight */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 top-0 h-px opacity-50"
-            style={{
-              background:
-                "linear-gradient(90deg, transparent, var(--ambient-primary), transparent)",
-            }}
-          />
-
+        <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-6">
           {/* Left: Track identity */}
-          <div className="flex min-w-0 flex-1 basis-[28%] items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 basis-[28%] items-center gap-3">
             <button
               type="button"
               onClick={() => toggleContextPanel(track.lyrics ? "lyrics" : "chapters")}
-              className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#161A25] ring-1 ring-white/15"
-              title="Abrir painel de letras / capítulos"
+              className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#1C1C20] ring-1 ring-white/10"
+              title="Abrir letras ou capítulos"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={coverSrc}
                 alt={`Capa de ${track.title}`}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                className="h-full w-full object-cover"
               />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="truncate font-display text-sm font-semibold text-white">
-                  {track.title}
-                </p>
-                <FormatBadge type={track.type} compact />
-              </div>
-              <p className="truncate text-xs text-[#9CA4B8]">
+              <p className="truncate text-[13px] font-semibold text-[#F5F5F7]">
+                {track.title}
+              </p>
+              <p className="truncate text-xs text-[#A1A1AA]">
                 {track.creator.name} · {track.collection.title}
               </p>
               {mediaError && (
@@ -450,7 +437,7 @@ export function GlobalPlayer() {
               size="sm"
               onClick={() => toggleLike(track.id)}
             >
-              <Heart className={isLiked ? "h-4 w-4 fill-current" : "h-4 w-4"} />
+              <Heart className={isLiked ? "h-4 w-4 fill-[#FA2D48] text-[#FA2D48]" : "h-4 w-4"} />
             </IconButton>
           </div>
 

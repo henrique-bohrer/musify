@@ -1,26 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#170F22"/>
-      <stop offset="100%" stop-color="#0B0D12"/>
-    </linearGradient>
-    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#A855F7"/>
-      <stop offset="100%" stop-color="#EC4899"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
-      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#EC4899" stop-opacity="0"/>
+    <radialGradient id="p1" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#D946EF"/>
+      <stop offset="48%" stop-color="#581C87"/>
+      <stop offset="100%" stop-color="#13091F"/>
     </radialGradient>
   </defs>
-  <rect width="600" height="600" fill="url(#bgGrad)"/>
-  <rect width="600" height="600" fill="url(#glow)"/>
-  
-        <circle cx="300" cy="245" r="145" fill="url(#g1)" opacity="0.35"/>
-        <circle cx="300" cy="245" r="95" fill="url(#g1)" opacity="0.75"/>
-        <circle cx="300" cy="245" r="42" fill="#FFFFFF" opacity="0.9"/>
-      
-  <rect x="0" y="430" width="600" height="170" fill="#0B0D12" opacity="0.52"/>
-  <text x="48" y="505" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="700" letter-spacing="4" fill="#F4F6FB">SINAPSE</text>
-  <text x="50" y="544" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="500" letter-spacing="3" fill="#9CA4B8">CIÊNCIA NOTURNA</text>
+  <rect width="600" height="600" fill="url(#p1)"/>
+  <g fill="none" stroke="#F5D0FE" stroke-opacity="0.32">
+    <circle cx="300" cy="275" r="70" stroke-width="1.5"/>
+    <circle cx="300" cy="275" r="120" stroke-width="1.5"/>
+    <circle cx="300" cy="275" r="175" stroke-width="1.5"/>
+    <circle cx="300" cy="275" r="235" stroke-width="1.2" stroke-dasharray="4 8"/>
+  </g>
+  <circle cx="300" cy="275" r="24" fill="#FAF5FF"/>
+  <text x="300" y="510" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#FAF5FF">Sinapse Noturna</text>
+  <text x="300" y="544" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" letter-spacing="4" fill="#E9D5FF">DRA. CLARA NOGUEIRA</text>
 </svg>

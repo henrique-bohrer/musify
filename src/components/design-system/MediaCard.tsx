@@ -1,11 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Film, Pause, Play } from "lucide-react";
 import type { EnrichedMediaItem } from "@/types/media";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration } from "@/lib/security/sanitize";
-import { FormatBadge } from "./FormatBadge";
 
 export interface MediaCardProps {
   item: EnrichedMediaItem;
@@ -16,6 +14,11 @@ export interface MediaCardProps {
   onSelect?: (item: EnrichedMediaItem) => void;
 }
 
+/**
+ * Frameless editorial media tile (Apple Music / SoundCloud style):
+ * - Artwork is clean and unobstructed (zero floating colorful badges stamped on top).
+ * - Crisp rounded-lg cover + subtle hover play button + restrained typography below.
+ */
 export function MediaCard({
   item,
   isActive = false,
@@ -34,41 +37,21 @@ export function MediaCard({
     : 0;
 
   return (
-    <motion.article
-      whileHover={{ y: -4 }}
-      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+    <article
       onClick={() => (onSelect ? onSelect(item) : onPlay(item))}
-      className={[
-        "group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl p-3.5 transition-colors duration-200",
-        "glass-subtle hover:border-white/20 hover:bg-white/[0.06]",
-        isActive ? "border-white/25 bg-white/[0.08]" : "",
-      ].join(" ")}
+      className="group flex cursor-pointer flex-col"
     >
-      {/* Cover artwork */}
-      <div className="relative mb-3.5 aspect-square w-full overflow-hidden rounded-xl bg-[#161A25]">
+      {/* Clean frameless cover artwork */}
+      <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-lg bg-[#1C1C20] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/[0.06]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={coverSrc}
           alt={`Capa de ${item.title}`}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover transition duration-300 group-hover:brightness-90"
         />
 
-        {/* Subtle gradient overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-80" />
-
-        {/* Format + Video badges */}
-        <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-          <FormatBadge type={item.type} compact />
-          {item.videoUrl && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/25 bg-black/60 px-2 py-0.5 text-[10px] font-medium text-emerald-200 backdrop-blur-md">
-              <Film className="h-2.5 w-2.5" aria-hidden="true" />
-              Clipe
-            </span>
-          )}
-        </div>
-
-        {/* Floating Play/Pause trigger */}
+        {/* Subtle bottom-left play button on hover or active */}
         <button
           type="button"
           aria-label={isActive && isPlaying ? `Pausar ${item.title}` : `Reproduzir ${item.title}`}
@@ -77,50 +60,55 @@ export function MediaCard({
             onPlay(item);
           }}
           className={[
-            "absolute bottom-2.5 right-2.5 flex h-11 w-11 items-center justify-center rounded-full shadow-xl transition-all duration-200",
+            "absolute bottom-2.5 left-2.5 flex h-9 w-9 items-center justify-center rounded-full shadow-lg transition-all duration-150",
             isActive
-              ? "translate-y-0 opacity-100 bg-white text-[#0B0D12]"
-              : "translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 bg-white text-[#0B0D12] hover:scale-105",
+              ? "opacity-100 bg-[#FA2D48] text-white"
+              : "opacity-0 group-hover:opacity-100 bg-black/75 text-white backdrop-blur-md hover:scale-105 hover:bg-[#FA2D48]",
           ].join(" ")}
         >
           {isActive && isPlaying ? (
-            <Pause className="h-5 w-5 fill-current" />
+            <Pause className="h-4 w-4 fill-current" />
           ) : (
-            <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+            <Play className="h-4 w-4 translate-x-0.5 fill-current" />
           )}
         </button>
 
-        {/* Playback progress bar for audiobooks / podcasts */}
+        {/* Playback progress hairline for podcasts / audiobooks */}
         {hasProgress && (
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+          <div className="absolute inset-x-0 bottom-0 h-1 bg-black/50">
             <div
-              className="h-full"
-              style={{
-                width: `${progressPct}%`,
-                backgroundColor: item.dominantColor,
-              }}
+              className="h-full bg-[#FF5500]"
+              style={{ width: `${progressPct}%` }}
             />
           </div>
         )}
       </div>
 
-      {/* Metadata */}
-      <div className="flex flex-1 flex-col gap-1">
-        <h3 className="line-clamp-1 font-display text-sm font-semibold text-[#F4F6FB]">
-          {item.title}
-        </h3>
-        <p className="line-clamp-1 text-xs text-[#9CA4B8]">
-          {item.creator.name} · {item.collection.title}
-        </p>
-        <div className="mt-auto flex items-center justify-between pt-2 text-[11px] text-[#697288]">
-          <span className="truncate">{item.genre}</span>
-          <span className="font-mono tabular-nums">
-            {hasProgress
-              ? `${formatDuration(progressSeconds)} / ${formatDuration(item.durationSeconds)}`
-              : formatDuration(item.durationSeconds)}
-          </span>
+      {/* Crisp editorial metadata directly below cover */}
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex items-center gap-1.5">
+          <h3
+            className={[
+              "truncate text-[13px] font-medium leading-snug",
+              isActive ? "text-[#FA2D48]" : "text-[#F5F5F7]",
+            ].join(" ")}
+          >
+            {item.title}
+          </h3>
+          {item.videoUrl && (
+            <Film
+              className="h-3 w-3 shrink-0 text-[#A1A1AA]"
+              aria-label="Possui videoclipe"
+            />
+          )}
         </div>
+        <p className="truncate text-xs text-[#A1A1AA]">{item.creator.name}</p>
+        {hasProgress && (
+          <p className="font-mono text-[11px] tabular-nums text-[#71717A]">
+            {formatDuration(progressSeconds)} de {formatDuration(item.durationSeconds)}
+          </p>
+        )}
       </div>
-    </motion.article>
+    </article>
   );
 }

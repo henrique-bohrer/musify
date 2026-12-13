@@ -263,18 +263,16 @@ export default function SpotifyPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/12 px-3 py-1 text-xs font-medium text-emerald-200">
-            <Radio className="h-3.5 w-3.5" />
-            Spotify OAuth 2.0 (PKCE) + Web Playback SDK
-          </span>
-          <h1 className="mt-2 font-display text-3xl font-bold text-white">
-            Conectar &amp; Importar do Spotify
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1DB954]">
+            Integração Spotify
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
+            Sua Conta Spotify
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[#9CA4B8]">
-            Importe suas playlists e músicas curtidas diretamente para o Musify com tokens criptografados em cookies{" "}
-            <span className="font-mono text-white">HttpOnly (AES-256-GCM)</span>.
+          <p className="mt-1 max-w-2xl text-sm text-[#A1A1AA]">
+            Acesse suas playlists e músicas curtidas e ouça direto pelo Musify.
           </p>
         </div>
 

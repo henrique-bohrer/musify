@@ -57,14 +57,14 @@ export default function MusicPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
           <FormatBadge type="music" />
-          <h1 className="mt-2 font-display text-3xl font-bold text-white">
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
             Músicas &amp; Álbuns
           </h1>
-          <p className="mt-1 text-sm text-[#9CA4B8]">
-            Navegue por álbuns, artistas e gêneros, com letras sincronizadas e fila dinâmica.
+          <p className="mt-1 text-sm text-[#A1A1AA]">
+            Álbuns, artistas, gêneros e suas faixas importadas.
           </p>
         </div>
 

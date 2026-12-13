@@ -2,17 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Compass, Library, Mic, Music2, Radio, Search, Upload } from "lucide-react";
+import { Compass, Library, Music2, Radio, Search } from "lucide-react";
 
 const MOBILE_ITEMS = [
   { href: "/", label: "Início", icon: Compass },
   { href: "/music", label: "Músicas", icon: Music2 },
-  { href: "/podcasts", label: "Podcasts", icon: Mic },
-  { href: "/audiobooks", label: "Livros", icon: BookOpen },
   { href: "/search", label: "Buscar", icon: Search },
   { href: "/spotify", label: "Spotify", icon: Radio },
-  { href: "/import", label: "Importar", icon: Upload },
-  { href: "/library", label: "Biblio", icon: Library },
+  { href: "/library", label: "Biblioteca", icon: Library },
 ];
 
 export function MobileNav() {
@@ -21,7 +18,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Navegação mobile"
-      className="glass-elevated fixed inset-x-0 bottom-0 z-40 flex h-[62px] items-center justify-around border-t border-white/10 px-1 lg:hidden"
+      className="dock-bar fixed inset-x-0 bottom-0 z-40 flex h-[60px] items-center justify-around px-2 lg:hidden"
     >
       {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {
         const active =
@@ -31,11 +28,11 @@ export function MobileNav() {
             key={href}
             href={href}
             className={[
-              "flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium transition-colors",
-              active ? "text-[var(--ambient-primary)]" : "text-[#9CA4B8]",
+              "flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-medium transition-colors",
+              active ? "text-[#FA2D48]" : "text-[#A1A1AA]",
             ].join(" ")}
           >
-            <Icon className="h-4.5 w-4.5" />
+            <Icon className="h-5 w-5" />
             <span>{label}</span>
           </Link>
         );

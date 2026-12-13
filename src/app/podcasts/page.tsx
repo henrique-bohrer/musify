@@ -39,14 +39,14 @@ export default function PodcastsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
         <div>
           <FormatBadge type="podcast_episode" />
-          <h1 className="mt-2 font-display text-3xl font-bold text-white">
-            Podcasts &amp; Episódios
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
+            Podcasts
           </h1>
-          <p className="mt-1 text-sm text-[#9CA4B8]">
-            Navegue por capítulos clicáveis, controle de velocidade (0.75x–2x) e saltos rápidos de -15s / +30s.
+          <p className="mt-1 text-sm text-[#A1A1AA]">
+            Programas, episódios com capítulos e controle de velocidade.
           </p>
         </div>
 

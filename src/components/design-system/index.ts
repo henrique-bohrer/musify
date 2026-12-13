@@ -15,3 +15,6 @@ export type { ScrubSliderProps } from "./ScrubSlider";
 
 export { MediaCard } from "./MediaCard";
 export type { MediaCardProps } from "./MediaCard";
+
+export { WaveformScrubber } from "./WaveformScrubber";
+export type { WaveformScrubberProps } from "./WaveformScrubber";

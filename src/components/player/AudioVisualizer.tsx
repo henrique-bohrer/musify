@@ -279,7 +279,7 @@ export function AudioVisualizer({
   return (
     <div
       className={[
-        "relative overflow-hidden rounded-2xl border border-white/10 bg-[#0E1119]/70 p-4",
+        "relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#161619] p-4",
         className,
       ].join(" ")}
     >
@@ -289,23 +289,22 @@ export function AudioVisualizer({
             <span
               className={[
                 "h-2 w-2 rounded-full",
-                isPlaying ? "animate-pulse bg-emerald-400" : "bg-[#697288]",
+                isPlaying ? "bg-[#FA2D48]" : "bg-[#52525B]",
               ].join(" ")}
             />
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA4B8]">
-              Visualizador{" "}
+            <span className="text-xs font-medium text-[#A1A1AA]">
               {isPlaying
                 ? isFallbackMode
-                  ? "· Modo Harmônico"
-                  : "· Web Audio Live"
-                : "· Em pausa (economia de CPU)"}
+                  ? "Tocando agora"
+                  : "Áudio ao vivo"
+                : "Em pausa"}
             </span>
           </div>
 
           <div
             role="radiogroup"
-            aria-label="Modo do visualizador de áudio"
-            className="flex items-center gap-1 rounded-full border border-white/10 bg-black/30 p-1"
+            aria-label="Modo do visualizador"
+            className="flex items-center gap-1 rounded-lg bg-[#111113] p-0.5 ring-1 ring-white/[0.07]"
           >
             {MODE_OPTIONS.map(({ id, label, icon: Icon }) => {
               const active = visualizerMode === id;
@@ -317,10 +316,10 @@ export function AudioVisualizer({
                   aria-checked={active}
                   onClick={() => setVisualizerMode(id)}
                   className={[
-                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition",
+                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition",
                     active
-                      ? "bg-white text-[#0B0D12]"
-                      : "text-[#9CA4B8] hover:text-white",
+                      ? "bg-white/[0.12] text-white"
+                      : "text-[#A1A1AA] hover:text-white",
                   ].join(" ")}
                 >
                   <Icon className="h-3 w-3" />
