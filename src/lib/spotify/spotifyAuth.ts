@@ -31,12 +31,31 @@ function getEncryptionKey(): Buffer {
   return EPHEMERAL_FALLBACK_KEY;
 }
 
-export function getSpotifyConfig() {
+export function getSpotifyConfig(requestUrl?: string) {
   const clientId = (process.env.SPOTIFY_CLIENT_ID ?? "").trim();
   const clientSecret = (process.env.SPOTIFY_CLIENT_SECRET ?? "").trim();
-  const redirectUri = (
-    process.env.SPOTIFY_REDIRECT_URI ?? "http://127.0.0.1:3000/api/spotify/callback"
-  ).trim();
+
+  let redirectUri = (process.env.SPOTIFY_REDIRECT_URI ?? "").trim();
+  if (!redirectUri) {
+    const vercelHost =
+      process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+      process.env.VERCEL_URL?.trim();
+    if (vercelHost) {
+      redirectUri = `https://${vercelHost}/api/spotify/callback`;
+    } else if (requestUrl) {
+      try {
+        const u = new URL(requestUrl);
+        redirectUri =
+          u.hostname === "localhost"
+            ? `http://127.0.0.1:${u.port || "3000"}/api/spotify/callback`
+            : `${u.origin}/api/spotify/callback`;
+      } catch {
+        redirectUri = "http://127.0.0.1:3000/api/spotify/callback";
+      }
+    } else {
+      redirectUri = "http://127.0.0.1:3000/api/spotify/callback";
+    }
+  }
 
   return {
     configured: clientId.length > 0 && clientSecret.length > 0,

@@ -46,9 +46,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingRoot: process.cwd(),
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  experimental: {
-    turbopackPluginRuntimeStrategy: "workerThreads",
-  },
+  ...(process.env.VERCEL
+    ? {}
+    : {
+        experimental: {
+          turbopackPluginRuntimeStrategy: "workerThreads",
+        },
+      }),
   images: {
     unoptimized: true,
   },

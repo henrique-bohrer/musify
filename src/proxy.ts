@@ -77,7 +77,9 @@ export function proxy(request: NextRequest) {
   // Cross-origin check on mutating API requests
   if (pathname.startsWith("/api/") && MUTATING_METHODS.has(request.method)) {
     const origin = request.headers.get("origin");
-    const host = request.headers.get("host");
+    const host =
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host");
     if (origin && host) {
       try {
         const originHost = new URL(origin).host;

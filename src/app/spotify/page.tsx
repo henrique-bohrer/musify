@@ -42,18 +42,18 @@ interface SpotifyStatusResponse {
   };
 }
 
-function describeOAuthError(code: string): string {
+function describeOAuthError(code: string, redirectUri: string): string {
   if (code === "access_denied") {
     return "Autorização cancelada no Spotify. Clique em 'Conectar com Spotify' novamente para autorizar.";
   }
   if (code === "invalid_state") {
-    return "Sessão OAuth expirada ou incompatível (localhost vs 127.0.0.1). Acesse por http://127.0.0.1:3000/spotify e clique em Conectar novamente.";
+    return "Sessão OAuth expirada ou inválida. Recarregue esta página e clique em Conectar novamente.";
   }
   if (code === "not_configured") {
-    return "Credenciais do Spotify não encontradas no .env.local. Reinicie o servidor (npm run dev).";
+    return "Credenciais do Spotify não configuradas nas variáveis de ambiente do servidor.";
   }
   if (code.startsWith("token_exchange_failed")) {
-    return `O Spotify recusou a troca do código (${code}). Confirme no Spotify Developer Dashboard se a Redirect URI cadastrada é exatamente http://127.0.0.1:3000/api/spotify/callback e se o Client Secret está correto.`;
+    return `O Spotify recusou a troca do código (${code}). Confirme no Spotify Developer Dashboard se a Redirect URI cadastrada é exatamente ${redirectUri} e se o Client Secret está correto.`;
   }
   return `Não foi possível concluir a conexão com o Spotify (${code}).`;
 }
@@ -183,7 +183,7 @@ export default function SpotifyPage() {
         setStatus(data);
 
         if (oauthErr) {
-          setErrorMsg(describeOAuthError(oauthErr));
+          setErrorMsg(describeOAuthError(oauthErr, data.redirectUri));
         } else if (data.apiError) {
           setErrorMsg(data.apiError);
         }

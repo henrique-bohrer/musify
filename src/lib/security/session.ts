@@ -142,7 +142,9 @@ export function verifyMutationSecurity(
   request: Request,
   session: VerifiedSession
 ): { ok: true } | { ok: false; reason: string } {
-  const host = request.headers.get("host");
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host");
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
 

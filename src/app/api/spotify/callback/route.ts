@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code") ?? "";
   const state = url.searchParams.get("state") ?? "";
   const oauthError = url.searchParams.get("error");
-  const { configured, clientId, clientSecret, redirectUri } = getSpotifyConfig();
+  const { configured, clientId, clientSecret, redirectUri } = getSpotifyConfig(request.url);
 
   let appOrigin = url.origin;
   try {

@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const { configured, redirectUri } = getSpotifyConfig();
+  const { configured, redirectUri } = getSpotifyConfig(request.url);
   if (!configured) {
     return NextResponse.json(
       { configured: false, connected: false, redirectUri },

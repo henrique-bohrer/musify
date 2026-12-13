@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const { configured, clientId, redirectUri } = getSpotifyConfig();
+  const { configured, clientId, redirectUri } = getSpotifyConfig(request.url);
   if (!configured) {
     return NextResponse.redirect(
       new URL("/spotify?error=not_configured", request.url)
