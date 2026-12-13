@@ -31,6 +31,7 @@ export default function SearchPage() {
   const progressByMediaId = usePlayerStore((s) => s.progressByMediaId);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
 
   // 250ms debounce + strict sanitization
   useEffect(() => {
@@ -147,6 +148,12 @@ export default function SearchPage() {
                   ? togglePlay()
                   : playTrack(m.id, { queueIds })
               }
+              onSelect={(m) => {
+                if (currentTrackId !== m.id) {
+                  playTrack(m.id, { queueIds });
+                }
+                openNowPlaying();
+              }}
             />
           ))}
         </div>

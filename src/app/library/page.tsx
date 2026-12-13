@@ -25,6 +25,7 @@ export default function LibraryPage() {
   const bookmarks = usePlayerStore((s) => s.bookmarks);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const createPlaylist = usePlayerStore((s) => s.createPlaylist);
   const addTrackToPlaylist = usePlayerStore((s) => s.addTrackToPlaylist);
   const removeTrackFromPlaylist = usePlayerStore((s) => s.removeTrackFromPlaylist);
@@ -179,9 +180,10 @@ export default function LibraryPage() {
                       >
                         <button
                           type="button"
-                          onClick={() =>
-                            playTrack(item.id, { queueIds: pl.itemIds })
-                          }
+                          onClick={() => {
+                            playTrack(item.id, { queueIds: pl.itemIds });
+                            openNowPlaying();
+                          }}
                           className="truncate text-left text-[#F4F6FB] hover:text-[var(--ambient-primary)]"
                         >
                           {item.title}{" "}
@@ -242,6 +244,12 @@ export default function LibraryPage() {
                   ? togglePlay()
                   : playTrack(m.id, { queueIds: favoriteItems.map((x) => x.id) })
               }
+              onSelect={(m) => {
+                if (currentTrackId !== m.id) {
+                  playTrack(m.id, { queueIds: favoriteItems.map((x) => x.id) });
+                }
+                openNowPlaying();
+              }}
             />
           ))}
         </div>

@@ -40,6 +40,7 @@ export default function MusicPage() {
   const addToQueueNext = usePlayerStore((s) => s.addToQueueNext);
   const addToQueueEnd = usePlayerStore((s) => s.addToQueueEnd);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const setContextPanel = usePlayerStore((s) => s.setContextPanel);
 
   const filteredMusic = useMemo(() => {
@@ -205,17 +206,28 @@ export default function MusicPage() {
             return (
               <div
                 key={track.id}
+                onClick={() => {
+                  if (currentTrackId !== track.id) {
+                    playTrack(track.id, { queueIds });
+                  }
+                  openNowPlaying();
+                }}
                 className={[
-                  "flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.05]",
+                  "flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-white/[0.05]",
                   active ? "bg-white/[0.08]" : "",
                 ].join(" ")}
               >
                 <button
                   type="button"
                   aria-label={active && isPlaying ? `Pausar ${track.title}` : `Tocar ${track.title}`}
-                  onClick={() =>
-                    active ? togglePlay() : playTrack(track.id, { queueIds })
-                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (active) {
+                      togglePlay();
+                    } else {
+                      playTrack(track.id, { queueIds });
+                    }
+                  }}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white hover:text-[#0B0D12]"
                 >
                   {active && isPlaying ? (
@@ -257,7 +269,10 @@ export default function MusicPage() {
                   </p>
                 </div>
 
-                <div className="hidden items-center gap-1 sm:flex">
+                <div
+                  className="hidden items-center gap-1 sm:flex"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
                     title="Tocar a seguir na fila"
@@ -297,7 +312,10 @@ export default function MusicPage() {
                 <button
                   type="button"
                   aria-label="Favoritar"
-                  onClick={() => toggleLike(track.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleLike(track.id);
+                  }}
                   className={[
                     "rounded-full p-1.5 transition",
                     liked
@@ -334,6 +352,12 @@ export default function MusicPage() {
                   ? togglePlay()
                   : playTrack(m.id, { queueIds: filteredMusic.map((x) => x.id) })
               }
+              onSelect={(m) => {
+                if (currentTrackId !== m.id) {
+                  playTrack(m.id, { queueIds: filteredMusic.map((x) => x.id) });
+                }
+                openNowPlaying();
+              }}
             />
           ))}
         </div>

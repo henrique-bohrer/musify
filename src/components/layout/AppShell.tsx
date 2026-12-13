@@ -6,7 +6,7 @@ import { ContextDrawer } from "@/components/layout/ContextDrawer";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalPlayer } from "@/components/player/GlobalPlayer";
-import { LyricsPanel } from "@/components/player/LyricsPanel";
+import { NowPlayingFullscreen } from "@/components/player/NowPlayingFullscreen";
 import { SleepTimerModal } from "@/components/player/SleepTimerModal";
 import { SpotifyEmbedFallback } from "@/components/player/SpotifyEmbedFallback";
 import { VideoSwitchPlayer } from "@/components/player/VideoSwitchPlayer";
@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <MobileNav />
       <SpotifyEmbedFallback />
       <VideoSwitchPlayer />
-      <LyricsPanel variant="fullscreen" />
+      <NowPlayingFullscreen />
       <SleepTimerModal />
     </div>
   );

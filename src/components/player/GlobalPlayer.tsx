@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
-  ChevronDown,
   ChevronUp,
   Film,
   Heart,
   ListMusic,
+  Maximize2,
   Mic2,
   Moon,
   Pause,
@@ -23,7 +22,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { FormatBadge, IconButton, ScrubSlider } from "@/components/design-system";
+import { IconButton, ScrubSlider } from "@/components/design-system";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { ensureClientSession, syncProgressToServer } from "@/lib/api/clientSync";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
@@ -61,7 +60,6 @@ export function GlobalPlayer() {
   const mediaMode = usePlayerStore((s) => s.mediaMode);
   const mediaError = usePlayerStore((s) => s.mediaError);
   const contextPanel = usePlayerStore((s) => s.contextPanel);
-  const isMobilePlayerOpen = usePlayerStore((s) => s.isMobilePlayerOpen);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
   const sleepAtTrackEnd = usePlayerStore((s) => s.sleepAtTrackEnd);
   const likedIds = usePlayerStore((s) => s.likedIds);
@@ -87,7 +85,7 @@ export function GlobalPlayer() {
   const saveProgress = usePlayerStore((s) => s.saveProgress);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const toggleContextPanel = usePlayerStore((s) => s.toggleContextPanel);
-  const setMobilePlayerOpen = usePlayerStore((s) => s.setMobilePlayerOpen);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const setSleepTimerOpen = usePlayerStore((s) => s.setSleepTimerOpen);
   const setSleepTimerMinutes = usePlayerStore((s) => s.setSleepTimerMinutes);
 
@@ -415,23 +413,28 @@ export function GlobalPlayer() {
         className="dock-bar fixed inset-x-0 bottom-0 z-40 hidden h-[76px] px-5 lg:block"
       >
         <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-6">
-          {/* Left: Track identity */}
+          {/* Left: Track identity (clicking opens Apple Music Full-Screen Now Playing) */}
           <div className="flex min-w-0 flex-1 basis-[28%] items-center gap-3">
             <button
               type="button"
-              onClick={() => toggleContextPanel(track.lyrics ? "lyrics" : "chapters")}
+              onClick={() => openNowPlaying()}
               className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#1C1C20] ring-1 ring-white/10"
-              title="Abrir letras ou capítulos"
+              title="Abrir música em tela cheia"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={coverSrc}
                 alt={`Capa de ${track.title}`}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
               />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-[#F5F5F7]">
+            <button
+              type="button"
+              onClick={() => openNowPlaying()}
+              title="Abrir música em tela cheia"
+              className="min-w-0 flex-1 text-left"
+            >
+              <p className="truncate text-[13px] font-semibold text-[#F5F5F7] hover:underline">
                 {track.title}
               </p>
               <p className="truncate text-xs text-[#A1A1AA]">
@@ -442,7 +445,7 @@ export function GlobalPlayer() {
                   {mediaError}
                 </p>
               )}
-            </div>
+            </button>
             <IconButton
               label={isLiked ? "Remover dos favoritos" : "Adicionar aos favoritos"}
               active={isLiked}
@@ -659,36 +662,44 @@ export function GlobalPlayer() {
                 />
               </div>
             </div>
+
+            <IconButton
+              label="Expandir player em tela cheia"
+              size="sm"
+              onClick={() => openNowPlaying()}
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </IconButton>
           </div>
         </div>
       </footer>
 
       {/* Mobile Compact Mini-Player (above MobileNav) */}
-      <div className="fixed inset-x-3 bottom-[70px] z-40 lg:hidden">
+      <div className="fixed inset-x-3 bottom-[66px] z-40 lg:hidden">
         <div
           role="button"
           tabIndex={0}
-          onClick={() => setMobilePlayerOpen(true)}
+          onClick={() => openNowPlaying()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              setMobilePlayerOpen(true);
+              openNowPlaying();
             }
           }}
-          className="glass-elevated relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2.5"
+          className="glass-elevated relative flex items-center justify-between gap-3 overflow-hidden rounded-xl px-3 py-2"
         >
           <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={coverSrc}
               alt={track.title}
-              className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+              className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-white/10"
             />
             <div className="min-w-0">
-              <p className="truncate font-display text-sm font-semibold text-white">
+              <p className="truncate text-[13px] font-semibold text-white">
                 {track.title}
               </p>
-              <p className="truncate text-xs text-[#9CA4B8]">{track.creator.name}</p>
+              <p className="truncate text-xs text-[#A1A1AA]">{track.creator.name}</p>
             </div>
           </div>
 
@@ -711,7 +722,7 @@ export function GlobalPlayer() {
             <IconButton
               label="Expandir player"
               size="sm"
-              onClick={() => setMobilePlayerOpen(true)}
+              onClick={() => openNowPlaying()}
             >
               <ChevronUp className="h-4 w-4" />
             </IconButton>
@@ -720,170 +731,12 @@ export function GlobalPlayer() {
           {/* Thin progress indicator */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-white/10">
             <div
-              className="h-full"
-              style={{
-                width: `${progressPct}%`,
-                backgroundColor: track.dominantColor,
-              }}
+              className="h-full bg-[#FA2D48]"
+              style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
       </div>
-
-      {/* Expandable Full Mobile Player Sheet */}
-      <AnimatePresence>
-        {isMobilePlayerOpen && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 34 }}
-            className="fixed inset-0 z-50 flex flex-col justify-between bg-[#0B0D12]/96 px-6 pb-8 pt-6 backdrop-blur-2xl lg:hidden"
-            style={{
-              backgroundImage: `radial-gradient(circle at 50% 15%, ${track.dominantColor}33 0%, transparent 60%)`,
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <IconButton
-                label="Recolher player"
-                onClick={() => setMobilePlayerOpen(false)}
-              >
-                <ChevronDown className="h-6 w-6" />
-              </IconButton>
-              <FormatBadge type={track.type} />
-              <IconButton
-                label="Temporizador de sono"
-                active={sleepRemainingSec !== null || sleepAtTrackEnd}
-                onClick={() => setSleepTimerOpen(true)}
-              >
-                <Moon className="h-5 w-5" />
-              </IconButton>
-            </div>
-
-            <div className="mx-auto my-4 w-full max-w-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={coverSrc}
-                alt={track.title}
-                className="aspect-square w-full rounded-3xl object-cover shadow-2xl ring-1 ring-white/15"
-              />
-            </div>
-
-            <div className="space-y-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="truncate font-display text-xl font-bold text-white">
-                    {track.title}
-                  </h2>
-                  <p className="truncate text-sm text-[#9CA4B8]">
-                    {track.creator.name} · {track.collection.title}
-                  </p>
-                </div>
-                <IconButton
-                  label="Favoritar"
-                  active={isLiked}
-                  onClick={() => toggleLike(track.id)}
-                >
-                  <Heart className={isLiked ? "h-5 w-5 fill-current" : "h-5 w-5"} />
-                </IconButton>
-              </div>
-
-              <div>
-                <ScrubSlider
-                  ariaLabel="Progresso da faixa"
-                  value={currentTime}
-                  max={duration}
-                  showTimePreview
-                  onChange={requestSeek}
-                />
-                <div className="mt-1 flex justify-between font-mono text-xs tabular-nums text-[#9CA4B8]">
-                  <span>{formatDuration(currentTime)}</span>
-                  <span>{formatDuration(duration)}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <IconButton label="Shuffle" active={isShuffled} onClick={toggleShuffle}>
-                  <Shuffle className="h-5 w-5" />
-                </IconButton>
-                <IconButton label="Anterior" onClick={prevTrack}>
-                  <SkipBack className="h-6 w-6 fill-current" />
-                </IconButton>
-                <IconButton
-                  label={isPlaying ? "Pausar" : "Reproduzir"}
-                  variant="accent"
-                  size="lg"
-                  onClick={togglePlay}
-                >
-                  {isPlaying ? (
-                    <Pause className="h-6 w-6 fill-current" />
-                  ) : (
-                    <Play className="h-6 w-6 translate-x-0.5 fill-current" />
-                  )}
-                </IconButton>
-                <IconButton label="Próxima" onClick={nextTrack}>
-                  <SkipForward className="h-6 w-6 fill-current" />
-                </IconButton>
-                <IconButton
-                  label="Repetir"
-                  active={repeatMode !== "off"}
-                  onClick={cycleRepeat}
-                >
-                  {repeatMode === "one" ? (
-                    <Repeat1 className="h-5 w-5" />
-                  ) : (
-                    <Repeat className="h-5 w-5" />
-                  )}
-                </IconButton>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={cyclePlaybackRate}
-                  className="rounded-full border border-white/12 bg-white/6 px-3 py-1.5 font-mono text-xs text-white"
-                >
-                  {playbackRate}x
-                </button>
-                <button
-                  type="button"
-                  disabled={!hasVideo}
-                  onClick={() => {
-                    toggleMediaMode();
-                    setMobilePlayerOpen(false);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/6 px-3 py-1.5 text-xs text-white disabled:opacity-40"
-                >
-                  <Film className="h-3.5 w-3.5" />
-                  {mediaMode === "video" ? "Áudio" : "Videoclipe"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobilePlayerOpen(false);
-                    toggleContextPanel("lyrics");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/6 px-3 py-1.5 text-xs text-white"
-                >
-                  <Mic2 className="h-3.5 w-3.5" />
-                  Letras
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobilePlayerOpen(false);
-                    toggleContextPanel("queue");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/6 px-3 py-1.5 text-xs text-white"
-                >
-                  <ListMusic className="h-3.5 w-3.5" />
-                  Fila
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   );
 }

@@ -75,6 +75,7 @@ export default function SpotifyPage() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const registerSpotifyItems = usePlayerStore((s) => s.registerSpotifyItems);
   const importSpotifyPlaylist = usePlayerStore((s) => s.importSpotifyPlaylist);
 
@@ -229,13 +230,19 @@ export default function SpotifyPage() {
 
   const handlePlaySpotifyTrack = (
     track: EnrichedMediaItem,
-    group: EnrichedMediaItem[]
+    group: EnrichedMediaItem[],
+    openFull = false
   ) => {
     registerSpotifyItems(group);
     if (currentTrackId === track.id) {
-      togglePlay();
+      if (openFull) {
+        openNowPlaying();
+      } else {
+        togglePlay();
+      }
     } else {
       playTrack(track.id, { queueIds: group.map((t) => t.id) });
+      if (openFull) openNowPlaying();
     }
   };
 
@@ -539,13 +546,17 @@ export default function SpotifyPage() {
                               return (
                                 <div
                                   key={track.id}
-                                  className="flex items-center gap-3 py-2.5"
+                                  onClick={() =>
+                                    handlePlaySpotifyTrack(track, selectedTracks, true)
+                                  }
+                                  className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 transition hover:bg-white/[0.04]"
                                 >
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      handlePlaySpotifyTrack(track, selectedTracks)
-                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handlePlaySpotifyTrack(track, selectedTracks);
+                                    }}
                                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[#1DB954] hover:text-[#0B0D12]"
                                   >
                                     {active && isPlaying ? (
@@ -629,13 +640,17 @@ export default function SpotifyPage() {
                     return (
                       <div
                         key={track.id}
-                        className="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]"
+                        onClick={() =>
+                          handlePlaySpotifyTrack(track, likedTracks, true)
+                        }
+                        className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]"
                       >
                         <button
                           type="button"
-                          onClick={() =>
-                            handlePlaySpotifyTrack(track, likedTracks)
-                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePlaySpotifyTrack(track, likedTracks);
+                          }}
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[#1DB954] hover:text-[#0B0D12]"
                         >
                           {active && isPlaying ? (

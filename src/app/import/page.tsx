@@ -100,6 +100,7 @@ export default function ImportMediaPage() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const registerImportedItem = usePlayerStore((s) => s.registerImportedItem);
   const removeImportedItem = usePlayerStore((s) => s.removeImportedItem);
   const attachLyricsToTrack = usePlayerStore((s) => s.attachLyricsToTrack);
@@ -710,16 +711,27 @@ export default function ImportMediaPage() {
               return (
                 <div
                   key={item.id}
+                  onClick={() => {
+                    if (currentTrackId !== item.id) {
+                      playTrack(item.id, { queueIds });
+                    }
+                    openNowPlaying();
+                  }}
                   className={[
-                    "flex flex-wrap items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]",
+                    "flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]",
                     active ? "bg-white/[0.08]" : "",
                   ].join(" ")}
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      active ? togglePlay() : playTrack(item.id, { queueIds })
-                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (active) {
+                        togglePlay();
+                      } else {
+                        playTrack(item.id, { queueIds });
+                      }
+                    }}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white hover:text-[#0B0D12]"
                   >
                     {active && isPlaying ? (
@@ -757,7 +769,10 @@ export default function ImportMediaPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div
+                    className="flex items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {item.lyrics ? (
                       <button
                         type="button"

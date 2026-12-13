@@ -80,6 +80,7 @@ export default function HomePage() {
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const setLyricsFullscreen = usePlayerStore((s) => s.setLyricsFullscreen);
   const setMediaMode = usePlayerStore((s) => s.setMediaMode);
 
@@ -114,11 +115,16 @@ export default function HomePage() {
     )
     .slice(0, 4);
 
-  const handleCardPlay = (id: string, groupIds: string[]) => {
+  const handleCardPlay = (id: string, groupIds: string[], openFull = false) => {
     if (currentTrackId === id) {
-      togglePlay();
+      if (openFull) {
+        openNowPlaying();
+      } else {
+        togglePlay();
+      }
     } else {
       playTrack(id, { queueIds: groupIds });
+      if (openFull) openNowPlaying();
     }
   };
 
@@ -183,7 +189,8 @@ export default function HomePage() {
               onClick={() =>
                 handleCardPlay(
                   item.id,
-                  musicItems.map((m) => m.id)
+                  musicItems.map((m) => m.id),
+                  true
                 )
               }
               className="group cursor-pointer space-y-2.5"
@@ -367,7 +374,8 @@ export default function HomePage() {
                 onClick={() =>
                   handleCardPlay(
                     item.id,
-                    musicItems.map((m) => m.id)
+                    musicItems.map((m) => m.id),
+                    true
                   )
                 }
                 className="group flex cursor-pointer items-center gap-3 border-t border-white/[0.07] py-2.5 transition hover:bg-white/[0.03] px-1.5 rounded-md"
@@ -489,6 +497,13 @@ export default function HomePage() {
                   podcastItems.map((x) => x.id)
                 )
               }
+              onSelect={(m) =>
+                handleCardPlay(
+                  m.id,
+                  podcastItems.map((x) => x.id),
+                  true
+                )
+              }
             />
           ))}
         </div>
@@ -515,6 +530,13 @@ export default function HomePage() {
                 handleCardPlay(
                   m.id,
                   audiobookItems.map((x) => x.id)
+                )
+              }
+              onSelect={(m) =>
+                handleCardPlay(
+                  m.id,
+                  audiobookItems.map((x) => x.id),
+                  true
                 )
               }
             />

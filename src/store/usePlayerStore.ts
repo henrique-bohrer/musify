@@ -28,6 +28,7 @@ import type {
 } from "@/types/media";
 
 export type ContextPanelTab = "queue" | "lyrics" | "chapters" | null;
+export type NowPlayingTab = "lyrics" | "queue" | "visualizer" | "chapters";
 
 const STORAGE_KEY = "musify_user_state_v1";
 
@@ -186,6 +187,7 @@ export interface PlayerStore {
   // UI & layout state
   contextPanel: ContextPanelTab;
   isLyricsFullscreen: boolean;
+  nowPlayingTab: NowPlayingTab;
   isMobilePlayerOpen: boolean;
   isSidebarCollapsed: boolean;
   isSleepTimerOpen: boolean;
@@ -273,6 +275,9 @@ export interface PlayerStore {
   setContextPanel: (tab: ContextPanelTab) => void;
   toggleContextPanel: (tab: Exclude<ContextPanelTab, null>) => void;
   setLyricsFullscreen: (open: boolean) => void;
+  openNowPlaying: (tab?: NowPlayingTab) => void;
+  closeNowPlaying: () => void;
+  setNowPlayingTab: (tab: NowPlayingTab) => void;
   setMobilePlayerOpen: (open: boolean) => void;
   toggleSidebarCollapsed: () => void;
   setSleepTimerOpen: (open: boolean) => void;
@@ -312,6 +317,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   contextPanel: null,
   isLyricsFullscreen: false,
+  nowPlayingTab: "lyrics",
   isMobilePlayerOpen: false,
   isSidebarCollapsed: false,
   isSleepTimerOpen: false,
@@ -871,8 +877,32 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       contextPanel: state.contextPanel === tab ? null : tab,
     })),
 
-  setLyricsFullscreen: (open) => set({ isLyricsFullscreen: open }),
-  setMobilePlayerOpen: (open) => set({ isMobilePlayerOpen: open }),
+  setLyricsFullscreen: (open) =>
+    set({
+      isLyricsFullscreen: open,
+      isMobilePlayerOpen: open,
+      ...(open ? { nowPlayingTab: "lyrics" as NowPlayingTab } : {}),
+    }),
+  openNowPlaying: (tab) => {
+    const track = get().getCurrentTrack();
+    const defaultTab: NowPlayingTab =
+      tab ??
+      (track.type === "music"
+        ? "lyrics"
+        : track.chapters.length > 0
+          ? "chapters"
+          : "queue");
+    set({
+      isLyricsFullscreen: true,
+      isMobilePlayerOpen: true,
+      nowPlayingTab: defaultTab,
+    });
+  },
+  closeNowPlaying: () =>
+    set({ isLyricsFullscreen: false, isMobilePlayerOpen: false }),
+  setNowPlayingTab: (tab) => set({ nowPlayingTab: tab }),
+  setMobilePlayerOpen: (open) =>
+    set({ isMobilePlayerOpen: open, isLyricsFullscreen: open }),
   toggleSidebarCollapsed: () =>
     set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
   setSleepTimerOpen: (open) => set({ isSleepTimerOpen: open }),
