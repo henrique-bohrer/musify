@@ -470,22 +470,42 @@ export default function SpotifyPage() {
 
       {/* Connect CTA when configured but not logged in */}
       {!loadingStatus && status?.configured && !status.connected && (
-        <GlassPanel variant="elevated" className="flex flex-col items-start justify-between gap-4 p-6 md:flex-row md:items-center">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-white">
-              Credenciais configuradas — pronto para conectar!
-            </h2>
-            <p className="mt-1 text-xs text-[#9CA4B8]">
-              Autorize sua conta via OAuth 2.0 + PKCE para listar suas playlists, músicas curtidas e ativar o player Spotify no Musify.
-            </p>
+        <GlassPanel variant="elevated" className="space-y-4 p-6">
+          <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-white">
+                Credenciais configuradas — pronto para conectar!
+              </h2>
+              <p className="mt-1 text-xs text-[#A1A1AA]">
+                Compatível com todos os planos do Spotify (Free, Universitário, Duo, Family e Individual).
+              </p>
+            </div>
+            <a
+              href="/api/spotify/login"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1DB954] px-6 py-3 text-sm font-semibold text-[#0B0D12] shadow-lg transition hover:brightness-110"
+            >
+              <Radio className="h-4 w-4" />
+              Conectar com Spotify
+            </a>
           </div>
-          <a
-            href="/api/spotify/login"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1DB954] px-6 py-3 text-sm font-semibold text-[#0B0D12] shadow-lg transition hover:brightness-110"
-          >
-            <Radio className="h-4 w-4" />
-            Conectar com Spotify
-          </a>
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3 text-[11px] text-[#A1A1AA]">
+            <span>Redirect URI ativa no servidor:</span>
+            <code className="rounded bg-black/40 px-2 py-0.5 font-mono text-emerald-200">
+              {redirectUri}
+            </code>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(redirectUri);
+                setCopiedUri(true);
+                window.setTimeout(() => setCopiedUri(false), 2000);
+              }}
+              className="inline-flex items-center gap-1 rounded border border-white/12 bg-white/6 px-2 py-0.5 text-[11px] text-white hover:bg-white/12"
+            >
+              <Copy className="h-3 w-3" />
+              {copiedUri ? "Copiado!" : "Copiar"}
+            </button>
+          </div>
         </GlassPanel>
       )}
 

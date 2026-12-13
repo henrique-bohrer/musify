@@ -31,19 +31,26 @@ function getEncryptionKey(): Buffer {
   return EPHEMERAL_FALLBACK_KEY;
 }
 
-export function getSpotifyConfig(requestUrl?: string) {
-  const clientId = (process.env.SPOTIFY_CLIENT_ID ?? "").trim();
-  const clientSecret = (process.env.SPOTIFY_CLIENT_SECRET ?? "").trim();
+function cleanEnvValue(raw: string | undefined): string {
+  return (raw ?? "").trim().replace(/^["']|["']$/g, "").trim();
+}
 
-  let redirectUri = (process.env.SPOTIFY_REDIRECT_URI ?? "").trim();
+export function getSpotifyConfig(requestUrl?: string) {
+  const clientId = cleanEnvValue(process.env.SPOTIFY_CLIENT_ID);
+  const clientSecret = cleanEnvValue(process.env.SPOTIFY_CLIENT_SECRET);
+
+  let redirectUri = cleanEnvValue(process.env.SPOTIFY_REDIRECT_URI).replace(
+    /\/+$/,
+    ""
+  );
   // Guard against invalid double-subdomain TLS cert on Vercel (www.<app>.vercel.app -> <app>.vercel.app)
   if (redirectUri) {
     try {
       const parsed = new URL(redirectUri);
       if (/^www\.[^.]+\.vercel\.app$/i.test(parsed.hostname)) {
         parsed.hostname = parsed.hostname.replace(/^www\./i, "");
-        redirectUri = parsed.toString();
       }
+      redirectUri = parsed.toString().replace(/\/+$/, "");
     } catch {
       // Keep original string if malformed
     }
