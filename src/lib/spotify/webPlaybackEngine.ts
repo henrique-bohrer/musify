@@ -235,9 +235,10 @@ class SpotifyWebPlaybackEngine {
 
         player.addListener("account_error", () => {
           window.clearTimeout(timeout);
+          // Account on Free tier: GlobalPlayer will seamlessly open the Spotify Embed fallback player
           this.update({
             isReady: false,
-            error: "O Spotify informou que esta conta não tem permissão para o Web Playback SDK (requer plano Premium/Family ativo).",
+            error: null,
           });
           finish(null);
         });

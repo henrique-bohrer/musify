@@ -24,10 +24,18 @@ export async function GET(request: Request) {
     );
   }
 
-  const { configured, redirectUri } = getSpotifyConfig(request.url);
+  const { configured, clientId, clientSecret, redirectUri } = getSpotifyConfig(request.url);
   if (!configured) {
     return NextResponse.json(
-      { configured: false, connected: false, redirectUri },
+      {
+        configured: false,
+        connected: false,
+        redirectUri,
+        missing: {
+          clientId: clientId.length === 0,
+          clientSecret: clientSecret.length === 0,
+        },
+      },
       { status: 200, headers: rlHeaders }
     );
   }

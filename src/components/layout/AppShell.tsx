@@ -8,6 +8,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalPlayer } from "@/components/player/GlobalPlayer";
 import { LyricsPanel } from "@/components/player/LyricsPanel";
 import { SleepTimerModal } from "@/components/player/SleepTimerModal";
+import { SpotifyEmbedFallback } from "@/components/player/SpotifyEmbedFallback";
 import { VideoSwitchPlayer } from "@/components/player/VideoSwitchPlayer";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Docked full-width player & mobile nav */}
       <GlobalPlayer />
       <MobileNav />
+      <SpotifyEmbedFallback />
       <VideoSwitchPlayer />
       <LyricsPanel variant="fullscreen" />
       <SleepTimerModal />

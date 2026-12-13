@@ -83,6 +83,7 @@ export function GlobalPlayer() {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
   const toggleMediaMode = usePlayerStore((s) => s.toggleMediaMode);
   const setMediaError = usePlayerStore((s) => s.setMediaError);
+  const setSpotifyEmbedTrackId = usePlayerStore((s) => s.setSpotifyEmbedTrackId);
   const saveProgress = usePlayerStore((s) => s.saveProgress);
   const toggleLike = usePlayerStore((s) => s.toggleLike);
   const toggleContextPanel = usePlayerStore((s) => s.toggleContextPanel);
@@ -137,7 +138,8 @@ export function GlobalPlayer() {
       return;
     }
 
-    // Pause Spotify Web Playback SDK when switching back to local/catalog tracks
+    // Pause Spotify Web Playback SDK & close embed fallback when switching back to local/catalog tracks
+    setSpotifyEmbedTrackId(null);
     if (lastStartedSpotifyUriRef.current) {
       lastStartedSpotifyUriRef.current = null;
       void spotifyWebPlayback.pause();
@@ -158,20 +160,30 @@ export function GlobalPlayer() {
     }
     audio.playbackRate = playbackRate;
     audio.volume = isMuted ? 0 : volume;
-  }, [track.audioUrl, isSpotifyTrack, playbackRate, volume, isMuted, setMediaError, setIsPlaying]);
+  }, [track.audioUrl, isSpotifyTrack, playbackRate, volume, isMuted, setMediaError, setIsPlaying, setSpotifyEmbedTrackId]);
 
-  // Spotify Web Playback SDK controller (when active track is from Spotify)
+  // Spotify Web Playback SDK controller with automatic Embed fallback for Free / all Spotify plans
   useEffect(() => {
     if (!isSpotifyTrack || !track.spotifyUri) return;
 
     const uri = track.spotifyUri;
+    const rawSpotifyId = uri.split(":")[2] ?? null;
+
     if (isPlaying) {
       if (lastStartedSpotifyUriRef.current !== uri) {
         lastStartedSpotifyUriRef.current = uri;
         const startMs = Math.floor(usePlayerStore.getState().currentTime * 1000);
         void spotifyWebPlayback.playUri(uri, startMs).then((res) => {
-          if (!res.ok && res.error) {
-            setMediaError(res.error);
+          if (res.ok) {
+            setSpotifyEmbedTrackId(null);
+          } else {
+            // Automatic fallback for Spotify Free or browsers without DRM: open embedded Spotify player
+            if (rawSpotifyId) {
+              setSpotifyEmbedTrackId(rawSpotifyId);
+              setMediaError(null);
+            } else if (res.error) {
+              setMediaError(res.error);
+            }
             setIsPlaying(false);
             lastStartedSpotifyUriRef.current = null;
           }
@@ -182,7 +194,7 @@ export function GlobalPlayer() {
     } else if (lastStartedSpotifyUriRef.current === uri) {
       void spotifyWebPlayback.pause();
     }
-  }, [isSpotifyTrack, track.spotifyUri, isPlaying, setMediaError, setIsPlaying]);
+  }, [isSpotifyTrack, track.spotifyUri, isPlaying, setMediaError, setIsPlaying, setSpotifyEmbedTrackId]);
 
   // Sync Spotify Web Playback SDK seek, volume & progress ticker
   useEffect(() => {

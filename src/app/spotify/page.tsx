@@ -34,6 +34,10 @@ interface SpotifyStatusResponse {
   connected: boolean;
   redirectUri: string;
   apiError?: string;
+  missing?: {
+    clientId: boolean;
+    clientSecret: boolean;
+  };
   profile?: {
     displayName: string;
     product: string;
@@ -260,6 +264,8 @@ export default function SpotifyPage() {
 
   const redirectUri =
     status?.redirectUri ?? "http://127.0.0.1:3000/api/spotify/callback";
+  const isHostedProduction =
+    !redirectUri.includes("127.0.0.1") && !redirectUri.includes("localhost");
 
   return (
     <div className="space-y-8">
@@ -362,38 +368,44 @@ export default function SpotifyPage() {
             </span>
             <div>
               <h2 className="font-display text-lg font-semibold text-white">
-                Configure suas credenciais do Spotify em 3 passos (2 minutos)
+                {isHostedProduction
+                  ? "Ative o Spotify nas Variáveis de Ambiente da Vercel"
+                  : "Configure suas credenciais do Spotify em 3 passos"}
               </h2>
-              <p className="mt-1 text-xs text-[#9CA4B8]">
-                Por segurança, o <span className="font-mono text-white">Client Secret</span> nunca vai para o navegador — ele fica apenas no arquivo local <span className="font-mono text-white">.env.local</span> do servidor.
+              <p className="mt-1 text-xs text-[#A1A1AA]">
+                Compatível com todos os planos do Spotify (Free, Universitário, Duo, Family e Individual). Assim que as credenciais estiverem ativas no servidor, o botão <strong>Conectar com Spotify</strong> aparece aqui automaticamente.
               </p>
+              {status.missing && (
+                <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
+                  <span
+                    className={[
+                      "rounded-md px-2 py-0.5 font-mono",
+                      status.missing.clientId
+                        ? "bg-amber-500/15 text-amber-200"
+                        : "bg-emerald-500/15 text-emerald-200",
+                    ].join(" ")}
+                  >
+                    Client ID: {status.missing.clientId ? "ausente no servidor" : "configurado"}
+                  </span>
+                  <span
+                    className={[
+                      "rounded-md px-2 py-0.5 font-mono",
+                      status.missing.clientSecret
+                        ? "bg-amber-500/15 text-amber-200"
+                        : "bg-emerald-500/15 text-emerald-200",
+                    ].join(" ")}
+                  >
+                    Client Secret: {status.missing.clientSecret ? "ausente no servidor" : "configurado"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          <ol className="space-y-3 text-xs text-[#D1D7E6]">
+          <ol className="space-y-3 text-xs text-[#D4D4D8]">
             <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
               <p className="font-semibold text-white">
-                1. Crie um app gratuito no Spotify Developer Dashboard
-              </p>
-              <p className="mt-1 text-[#9CA4B8]">
-                Acesse{" "}
-                <a
-                  href="https://developer.spotify.com/dashboard"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-300 underline hover:text-emerald-200"
-                >
-                  developer.spotify.com/dashboard
-                  <ExternalLink className="h-3 w-3" />
-                </a>{" "}
-                → clique em <strong>Create app</strong> → marque <strong>Web API</strong> e{" "}
-                <strong>Web Playback SDK</strong>.
-              </p>
-            </li>
-
-            <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-semibold text-white">
-                2. Cadastre esta Redirect URI exata no app do Spotify
+                1. Cadastre esta Redirect URI no Spotify Developer Dashboard
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <code className="rounded-lg border border-white/10 bg-black/40 px-3 py-1.5 font-mono text-xs text-emerald-200">
@@ -412,18 +424,44 @@ export default function SpotifyPage() {
                   {copiedUri ? "Copiado!" : "Copiar"}
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-[#9CA4B8]">
-                Dica: acesse o Musify por <span className="font-mono text-white">http://127.0.0.1:3000/spotify</span> para coincidir com a política de loopback IPv4 do Spotify.
+              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
+                Abra{" "}
+                <a
+                  href="https://developer.spotify.com/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-emerald-300 underline hover:text-emerald-200"
+                >
+                  developer.spotify.com/dashboard
+                  <ExternalLink className="h-3 w-3" />
+                </a>{" "}
+                → selecione seu app → <strong>Settings → Redirect URIs</strong> → adicione a URL acima e salve.
               </p>
             </li>
 
             <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
               <p className="font-semibold text-white">
-                3. Copie <code className="font-mono text-emerald-200">.env.example</code> para{" "}
-                <code className="font-mono text-emerald-200">.env.local</code> e reinicie o servidor
+                {isHostedProduction
+                  ? "2. Adicione as variáveis em Vercel → Project Settings → Environment Variables"
+                  : "2. Preencha o arquivo .env.local na raiz do projeto"}
               </p>
-              <p className="mt-1.5 text-[11px] text-[#9CA4B8]">
-                Preencha o Client ID, Client Secret, a Redirect URI acima e uma chave de sessão (32+ caracteres) no arquivo <code className="font-mono text-white">.env.local</code> na raiz do repositório e reinicie com <code className="font-mono text-white">npm run dev</code>.
+              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
+                {isHostedProduction
+                  ? "Cadastre as 4 variáveis de ambiente listadas no .env.example (Client ID, Client Secret, Redirect URI acima e uma chave de sessão de 32+ caracteres) marcando o ambiente Production."
+                  : "Copie .env.example para .env.local, preencha seu Client ID, Client Secret, Redirect URI e chave de sessão."}
+              </p>
+            </li>
+
+            <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <p className="font-semibold text-white">
+                {isHostedProduction
+                  ? "3. Faça um Redeploy na Vercel para aplicar as variáveis"
+                  : "3. Reinicie o servidor local (npm run dev)"}
+              </p>
+              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
+                {isHostedProduction
+                  ? "Na aba Deployments da Vercel, clique nos três pontos do último deploy → Redeploy. Depois recarregue esta página e o botão verde Conectar com Spotify aparecerá."
+                  : "Depois de reiniciar, acesse http://127.0.0.1:3000/spotify para clicar em Conectar com Spotify."}
               </p>
             </li>
           </ol>
@@ -473,20 +511,20 @@ export default function SpotifyPage() {
                     Conectado
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-[#9CA4B8]">
-                  Player Web Spotify:{" "}
+                <p className="mt-0.5 text-xs text-[#A1A1AA]">
+                  Compatível com todos os planos (Free, Universitário, Duo, Family e Individual) ·{" "}
                   <span
                     className={
                       sdkState.isReady
                         ? "font-medium text-emerald-300"
-                        : "font-medium text-amber-200"
+                        : "font-medium text-[#D4D4D8]"
                     }
                   >
                     {sdkState.isReady
-                      ? "Pronto para reproduzir no Musify"
+                      ? "Player integrado pronto"
                       : sdkState.isConnecting
-                        ? "Conectando Web Playback SDK..."
-                        : "Aguardando ativação (clique em Play para conectar)"}
+                        ? "Conectando player integrado..."
+                        : "Modo compatível ativo (clique em Play em qualquer música)"}
                   </span>
                 </p>
               </div>

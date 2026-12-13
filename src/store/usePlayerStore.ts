@@ -181,6 +181,7 @@ export interface PlayerStore {
   mediaMode: MediaMode;
   visualizerMode: VisualizerMode;
   mediaError: string | null;
+  spotifyEmbedTrackId: string | null;
 
   // UI & layout state
   contextPanel: ContextPanelTab;
@@ -246,6 +247,7 @@ export interface PlayerStore {
   toggleMediaMode: () => void;
   setVisualizerMode: (mode: VisualizerMode) => void;
   setMediaError: (err: string | null) => void;
+  setSpotifyEmbedTrackId: (trackId: string | null) => void;
 
   // Queue management
   addToQueueNext: (mediaId: string) => void;
@@ -306,6 +308,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   mediaMode: "audio",
   visualizerMode: "wave",
   mediaError: null,
+  spotifyEmbedTrackId: null,
 
   contextPanel: null,
   isLyricsFullscreen: false,
@@ -660,6 +663,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   setMediaError: (err) => set({ mediaError: err }),
+  setSpotifyEmbedTrackId: (trackId) => set({ spotifyEmbedTrackId: trackId }),
 
   addToQueueNext: (mediaId) => {
     if (!get().resolveTrack(mediaId)) return;

@@ -10,7 +10,7 @@ const CSP_HEADER = [
   "font-src 'self' data:",
   "media-src 'self' blob: https:",
   `connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://*.spotify.com https://*.scdn.co https://*.spotifycdn.com https://*.akamaized.net wss://*.spotify.com${isDev ? " ws://127.0.0.1:* ws://localhost:*" : ""}`,
-  "frame-src https://sdk.scdn.co",
+  "frame-src https://sdk.scdn.co https://open.spotify.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
