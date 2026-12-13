@@ -24,18 +24,10 @@ export async function GET(request: Request) {
     );
   }
 
-  const { configured, clientId, clientSecret, redirectUri } = getSpotifyConfig(request.url);
+  const { configured } = getSpotifyConfig(request.url);
   if (!configured) {
     return NextResponse.json(
-      {
-        configured: false,
-        connected: false,
-        redirectUri,
-        missing: {
-          clientId: clientId.length === 0,
-          clientSecret: clientSecret.length === 0,
-        },
-      },
+      { configured: false, connected: false },
       { status: 200, headers: rlHeaders }
     );
   }
@@ -43,7 +35,7 @@ export async function GET(request: Request) {
   const auth = await getValidSpotifyAccessToken(request);
   if (!auth) {
     return NextResponse.json(
-      { configured: true, connected: false, redirectUri },
+      { configured: true, connected: false },
       { status: 200, headers: rlHeaders }
     );
   }
@@ -58,10 +50,10 @@ export async function GET(request: Request) {
     if (!meRes.ok) {
       const apiError =
         meRes.status === 403
-          ? "O Spotify retornou HTTP 403: adicione o e-mail da sua conta em Settings → User Management no Spotify Developer Dashboard."
-          : `O Spotify retornou HTTP ${meRes.status} ao validar seu perfil. Tente reconectar.`;
+          ? "Não foi possível autorizar o acesso à conta Spotify (HTTP 403)."
+          : `Não foi possível validar sua sessão Spotify (HTTP ${meRes.status}). Tente reconectar.`;
       return NextResponse.json(
-        { configured: true, connected: false, redirectUri, apiError },
+        { configured: true, connected: false, apiError },
         { status: 200, headers: rlHeaders }
       );
     }
@@ -83,7 +75,6 @@ export async function GET(request: Request) {
       {
         configured: true,
         connected: true,
-        redirectUri,
         profile: {
           displayName: sanitizeText(me.display_name ?? "Usuário Spotify", 80),
           product: rawProduct,
@@ -111,8 +102,7 @@ export async function GET(request: Request) {
       {
         configured: true,
         connected: false,
-        redirectUri,
-        apiError: "Não foi possível contatar a API do Spotify. Verifique sua conexão.",
+        apiError: "Não foi possível contatar o Spotify. Verifique sua conexão.",
       },
       { status: 200, headers: rlHeaders }
     );

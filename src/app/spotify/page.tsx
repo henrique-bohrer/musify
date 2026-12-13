@@ -4,9 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  Copy,
   Download,
-  ExternalLink,
   Heart,
   ListMusic,
   Loader2,
@@ -15,7 +13,6 @@ import {
   Play,
   Radio,
   RefreshCw,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { GlassPanel } from "@/components/design-system";
@@ -32,12 +29,7 @@ import type { EnrichedMediaItem } from "@/types/media";
 interface SpotifyStatusResponse {
   configured: boolean;
   connected: boolean;
-  redirectUri: string;
   apiError?: string;
-  missing?: {
-    clientId: boolean;
-    clientSecret: boolean;
-  };
   profile?: {
     displayName: string;
     product: string;
@@ -46,20 +38,20 @@ interface SpotifyStatusResponse {
   };
 }
 
-function describeOAuthError(code: string, redirectUri: string): string {
+function describeOAuthError(code: string): string {
   if (code === "access_denied") {
     return "Autorização cancelada no Spotify. Clique em 'Conectar com Spotify' novamente para autorizar.";
   }
   if (code === "invalid_state") {
-    return "Sessão OAuth expirada ou inválida. Recarregue esta página e clique em Conectar novamente.";
+    return "Sessão de autenticação expirada. Recarregue esta página e clique em Conectar novamente.";
   }
   if (code === "not_configured") {
-    return "Credenciais do Spotify não configuradas nas variáveis de ambiente do servidor.";
+    return "A integração com o Spotify não está ativa no momento.";
   }
   if (code.startsWith("token_exchange_failed")) {
-    return `O Spotify recusou a troca do código (${code}). Confirme no Spotify Developer Dashboard se a Redirect URI cadastrada é exatamente ${redirectUri} e se o Client Secret está correto.`;
+    return "Não foi possível concluir a autenticação com o Spotify. Tente novamente.";
   }
-  return `Não foi possível concluir a conexão com o Spotify (${code}).`;
+  return "Não foi possível concluir a conexão com o Spotify. Tente novamente.";
 }
 
 export default function SpotifyPage() {
@@ -75,7 +67,6 @@ export default function SpotifyPage() {
   const [connectedBanner, setConnectedBanner] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [copiedUri, setCopiedUri] = useState(false);
   const [sdkState, setSdkState] = useState<SpotifyEngineSnapshot>(() =>
     spotifyWebPlayback.getSnapshot()
   );
@@ -187,7 +178,7 @@ export default function SpotifyPage() {
         setStatus(data);
 
         if (oauthErr) {
-          setErrorMsg(describeOAuthError(oauthErr, data.redirectUri));
+          setErrorMsg(describeOAuthError(oauthErr));
         } else if (data.apiError) {
           setErrorMsg(data.apiError);
         }
@@ -261,11 +252,6 @@ export default function SpotifyPage() {
       );
     }
   };
-
-  const redirectUri =
-    status?.redirectUri ?? "http://127.0.0.1:3000/api/spotify/callback";
-  const isHostedProduction =
-    !redirectUri.includes("127.0.0.1") && !redirectUri.includes("localhost");
 
   return (
     <div className="space-y-8">
@@ -359,153 +345,39 @@ export default function SpotifyPage() {
         </GlassPanel>
       )}
 
-      {/* Setup instructions when credentials are not configured yet */}
+      {/* Unavailable notice when server credentials are not active */}
       {!loadingStatus && status && !status.configured && (
-        <GlassPanel variant="elevated" className="space-y-5 p-6">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-white">
-                {isHostedProduction
-                  ? "Ative o Spotify nas Variáveis de Ambiente da Vercel"
-                  : "Configure suas credenciais do Spotify em 3 passos"}
-              </h2>
-              <p className="mt-1 text-xs text-[#A1A1AA]">
-                Compatível com todos os planos do Spotify (Free, Universitário, Duo, Family e Individual). Assim que as credenciais estiverem ativas no servidor, o botão <strong>Conectar com Spotify</strong> aparece aqui automaticamente.
-              </p>
-              {status.missing && (
-                <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
-                  <span
-                    className={[
-                      "rounded-md px-2 py-0.5 font-mono",
-                      status.missing.clientId
-                        ? "bg-amber-500/15 text-amber-200"
-                        : "bg-emerald-500/15 text-emerald-200",
-                    ].join(" ")}
-                  >
-                    Client ID: {status.missing.clientId ? "ausente no servidor" : "configurado"}
-                  </span>
-                  <span
-                    className={[
-                      "rounded-md px-2 py-0.5 font-mono",
-                      status.missing.clientSecret
-                        ? "bg-amber-500/15 text-amber-200"
-                        : "bg-emerald-500/15 text-emerald-200",
-                    ].join(" ")}
-                  >
-                    Client Secret: {status.missing.clientSecret ? "ausente no servidor" : "configurado"}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <ol className="space-y-3 text-xs text-[#D4D4D8]">
-            <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-semibold text-white">
-                1. Cadastre esta Redirect URI no Spotify Developer Dashboard
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <code className="rounded-lg border border-white/10 bg-black/40 px-3 py-1.5 font-mono text-xs text-emerald-200">
-                  {redirectUri}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(redirectUri);
-                    setCopiedUri(true);
-                    window.setTimeout(() => setCopiedUri(false), 2000);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[11px] text-white hover:bg-white/15"
-                >
-                  <Copy className="h-3 w-3" />
-                  {copiedUri ? "Copiado!" : "Copiar"}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-                Abra{" "}
-                <a
-                  href="https://developer.spotify.com/dashboard"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-300 underline hover:text-emerald-200"
-                >
-                  developer.spotify.com/dashboard
-                  <ExternalLink className="h-3 w-3" />
-                </a>{" "}
-                → selecione seu app → <strong>Settings → Redirect URIs</strong> → adicione a URL acima e salve.
-              </p>
-            </li>
-
-            <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-semibold text-white">
-                {isHostedProduction
-                  ? "2. Adicione as variáveis em Vercel → Project Settings → Environment Variables"
-                  : "2. Preencha o arquivo .env.local na raiz do projeto"}
-              </p>
-              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-                {isHostedProduction
-                  ? "Cadastre as 4 variáveis de ambiente listadas no .env.example (Client ID, Client Secret, Redirect URI acima e uma chave de sessão de 32+ caracteres) marcando o ambiente Production."
-                  : "Copie .env.example para .env.local, preencha seu Client ID, Client Secret, Redirect URI e chave de sessão."}
-              </p>
-            </li>
-
-            <li className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="font-semibold text-white">
-                {isHostedProduction
-                  ? "3. Faça um Redeploy na Vercel para aplicar as variáveis"
-                  : "3. Reinicie o servidor local (npm run dev)"}
-              </p>
-              <p className="mt-1.5 text-[11px] text-[#A1A1AA]">
-                {isHostedProduction
-                  ? "Na aba Deployments da Vercel, clique nos três pontos do último deploy → Redeploy. Depois recarregue esta página e o botão verde Conectar com Spotify aparecerá."
-                  : "Depois de reiniciar, acesse http://127.0.0.1:3000/spotify para clicar em Conectar com Spotify."}
-              </p>
-            </li>
-          </ol>
+        <GlassPanel variant="surface" className="p-6">
+          <h2 className="font-display text-base font-semibold text-white">
+            Integração com o Spotify indisponível no momento
+          </h2>
+          <p className="mt-1 text-xs text-[#A1A1AA]">
+            A conexão com contas do Spotify ainda não está ativada neste ambiente. Você pode continuar ouvindo o catálogo e importar suas músicas em Importar.
+          </p>
         </GlassPanel>
       )}
 
-      {/* Connect CTA when configured but not logged in */}
+      {/* Clean Connect CTA when configured */}
       {!loadingStatus && status?.configured && !status.connected && (
-        <GlassPanel variant="elevated" className="space-y-4 p-6">
-          <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-white">
-                Credenciais configuradas — pronto para conectar!
-              </h2>
-              <p className="mt-1 text-xs text-[#A1A1AA]">
-                Compatível com todos os planos do Spotify (Free, Universitário, Duo, Family e Individual).
-              </p>
-            </div>
-            <a
-              href="/api/spotify/login"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1DB954] px-6 py-3 text-sm font-semibold text-[#0B0D12] shadow-lg transition hover:brightness-110"
-            >
-              <Radio className="h-4 w-4" />
-              Conectar com Spotify
-            </a>
+        <GlassPanel
+          variant="elevated"
+          className="flex flex-col items-start justify-between gap-4 p-6 md:flex-row md:items-center"
+        >
+          <div>
+            <h2 className="font-display text-xl font-semibold text-white">
+              Conecte sua conta do Spotify
+            </h2>
+            <p className="mt-1 text-xs text-[#A1A1AA]">
+              Importe suas playlists e músicas curtidas. Compatível com todos os planos (Free, Universitário, Duo, Family e Individual).
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3 text-[11px] text-[#A1A1AA]">
-            <span>Redirect URI ativa no servidor:</span>
-            <code className="rounded bg-black/40 px-2 py-0.5 font-mono text-emerald-200">
-              {redirectUri}
-            </code>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(redirectUri);
-                setCopiedUri(true);
-                window.setTimeout(() => setCopiedUri(false), 2000);
-              }}
-              className="inline-flex items-center gap-1 rounded border border-white/12 bg-white/6 px-2 py-0.5 text-[11px] text-white hover:bg-white/12"
-            >
-              <Copy className="h-3 w-3" />
-              {copiedUri ? "Copiado!" : "Copiar"}
-            </button>
-          </div>
+          <a
+            href="/api/spotify/login"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1DB954] px-6 py-3 text-sm font-semibold text-[#0B0D12] shadow-lg transition hover:brightness-110"
+          >
+            <Radio className="h-4 w-4" />
+            Conectar com Spotify
+          </a>
         </GlassPanel>
       )}
 
