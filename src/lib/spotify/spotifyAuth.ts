@@ -36,6 +36,18 @@ export function getSpotifyConfig(requestUrl?: string) {
   const clientSecret = (process.env.SPOTIFY_CLIENT_SECRET ?? "").trim();
 
   let redirectUri = (process.env.SPOTIFY_REDIRECT_URI ?? "").trim();
+  // Guard against invalid double-subdomain TLS cert on Vercel (www.<app>.vercel.app -> <app>.vercel.app)
+  if (redirectUri) {
+    try {
+      const parsed = new URL(redirectUri);
+      if (/^www\.[^.]+\.vercel\.app$/i.test(parsed.hostname)) {
+        parsed.hostname = parsed.hostname.replace(/^www\./i, "");
+        redirectUri = parsed.toString();
+      }
+    } catch {
+      // Keep original string if malformed
+    }
+  }
   if (!redirectUri) {
     const vercelHost =
       process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
