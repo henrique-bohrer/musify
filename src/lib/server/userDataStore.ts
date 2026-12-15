@@ -16,6 +16,13 @@ export interface StoredBookmark extends UserBookmark {
   userId: string;
 }
 
+const MAX_USERS_IN_MEMORY = 2000;
+const MAX_PROGRESS_PER_USER = 500;
+const MAX_BOOKMARKS_PER_USER = 200;
+const MAX_TOTAL_BOOKMARKS = 10_000;
+const MAX_PLAYLISTS_PER_USER = 100;
+const MAX_TOTAL_PLAYLISTS = 5_000;
+
 const progressByUser = new Map<string, Map<string, UserPlaybackProgress>>();
 const bookmarksById = new Map<string, StoredBookmark>();
 const playlistsById = new Map<string, Playlist>();
@@ -65,8 +72,18 @@ export function upsertUserProgress(
 
   let userMap = progressByUser.get(userId);
   if (!userMap) {
+    if (progressByUser.size >= MAX_USERS_IN_MEMORY) {
+      const oldestUser = progressByUser.keys().next().value;
+      if (oldestUser && oldestUser !== "user-demo") {
+        progressByUser.delete(oldestUser);
+      }
+    }
     userMap = new Map();
     progressByUser.set(userId, userMap);
+  }
+  if (!userMap.has(item.id) && userMap.size >= MAX_PROGRESS_PER_USER) {
+    const oldestMedia = userMap.keys().next().value;
+    if (oldestMedia) userMap.delete(oldestMedia);
   }
 
   const record: UserPlaybackProgress = {
@@ -106,7 +123,15 @@ export function createUserBookmark(
   const item = getMediaById(input.mediaItemId);
   if (!item) return null;
 
-  const id = `bm_${crypto.randomBytes(8).toString("hex")}`;
+  let userCount = 0;
+  for (const bm of bookmarksById.values()) {
+    if (bm.userId === userId) userCount++;
+  }
+  if (userCount >= MAX_BOOKMARKS_PER_USER || bookmarksById.size >= MAX_TOTAL_BOOKMARKS) {
+    return null;
+  }
+
+  const id = `bm_${crypto.randomBytes(16).toString("hex")}`;
   const stored: StoredBookmark = {
     id,
     userId,
@@ -154,8 +179,16 @@ export function listAccessiblePlaylists(userId: string): Playlist[] {
 export function createUserPlaylist(
   userId: string,
   input: { title: string; description: string; isPublic: boolean; itemIds: string[] }
-): Playlist {
-  const id = `pl_${crypto.randomBytes(8).toString("hex")}`;
+): Playlist | null {
+  let userCount = 0;
+  for (const pl of playlistsById.values()) {
+    if (pl.userId === userId) userCount++;
+  }
+  if (userCount >= MAX_PLAYLISTS_PER_USER || playlistsById.size >= MAX_TOTAL_PLAYLISTS) {
+    return null;
+  }
+
+  const id = `pl_${crypto.randomBytes(16).toString("hex")}`;
   const now = new Date().toISOString();
   const validItems = input.itemIds.filter((itemId) => Boolean(getMediaById(itemId)));
 

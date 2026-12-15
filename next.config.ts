@@ -2,25 +2,9 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
-// Strict CSP: allows self-hosted media, HTTPS media, and official Spotify Web Playback SDK
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://sdk.scdn.co${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "media-src 'self' blob: https:",
-  `connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://*.spotify.com https://*.scdn.co https://*.spotifycdn.com https://*.akamaized.net wss://*.spotify.com${isDev ? " ws://127.0.0.1:* ws://localhost:*" : ""}`,
-  "frame-src https://sdk.scdn.co https://open.spotify.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
-].join("; ");
-
+// Baseline security headers for all routes (including static assets skipped by proxy matcher).
+// Content-Security-Policy with per-request cryptographic nonces is applied dynamically in src/proxy.ts.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   ...(!isDev
     ? [
         {

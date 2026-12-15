@@ -41,61 +41,71 @@ export const searchParamsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(24),
 });
 
-export const playbackProgressSchema = z.object({
-  mediaItemId: safeIdSchema,
-  collectionId: safeIdSchema,
-  positionSeconds: z.number().finite().min(0).max(86400),
-  playbackRate: z.number().finite().min(0.5).max(3.0).default(1.0),
-  isCompleted: z.boolean().default(false),
-});
+export const playbackProgressSchema = z
+  .object({
+    mediaItemId: safeIdSchema,
+    collectionId: safeIdSchema,
+    positionSeconds: z.number().finite().min(0).max(86400),
+    playbackRate: z.number().finite().min(0.5).max(3.0).default(1.0),
+    isCompleted: z.boolean().default(false),
+  })
+  .strict();
 
-export const bookmarkCreateSchema = z.object({
-  mediaItemId: safeIdSchema,
-  timestampSeconds: z.number().finite().min(0).max(86400),
-  note: z
-    .string()
-    .max(500, "Nota limitada a 500 caracteres")
-    .default("")
-    .transform((val) => sanitizeText(val, 500)),
-});
+export const bookmarkCreateSchema = z
+  .object({
+    mediaItemId: safeIdSchema,
+    timestampSeconds: z.number().finite().min(0).max(86400),
+    note: z
+      .string()
+      .max(500, "Nota limitada a 500 caracteres")
+      .default("")
+      .transform((val) => sanitizeText(val, 500)),
+  })
+  .strict();
 
-export const bookmarkDeleteSchema = z.object({
-  id: safeIdSchema,
-});
+export const bookmarkDeleteSchema = z
+  .object({
+    id: safeIdSchema,
+  })
+  .strict();
 
-export const playlistCreateSchema = z.object({
-  title: z
-    .string()
-    .min(1, "Título obrigatório")
-    .max(100, "Título limitado a 100 caracteres")
-    .transform((val) => sanitizeText(val, 100))
-    .refine((val) => val.length >= 1, "Título inválido após sanitização"),
-  description: z
-    .string()
-    .max(300, "Descrição limitada a 300 caracteres")
-    .optional()
-    .default("")
-    .transform((val) => sanitizeText(val, 300)),
-  isPublic: z.boolean().optional().default(false),
-  itemIds: z.array(safeIdSchema).max(200).optional().default([]),
-});
+export const playlistCreateSchema = z
+  .object({
+    title: z
+      .string()
+      .min(1, "Título obrigatório")
+      .max(100, "Título limitado a 100 caracteres")
+      .transform((val) => sanitizeText(val, 100))
+      .refine((val) => val.length >= 1, "Título inválido após sanitização"),
+    description: z
+      .string()
+      .max(300, "Descrição limitada a 300 caracteres")
+      .optional()
+      .default("")
+      .transform((val) => sanitizeText(val, 300)),
+    isPublic: z.boolean().optional().default(false),
+    itemIds: z.array(safeIdSchema).max(200).optional().default([]),
+  })
+  .strict();
 
-export const playlistUpdateSchema = z.object({
-  id: safeIdSchema,
-  title: z
-    .string()
-    .min(1)
-    .max(100)
-    .transform((val) => sanitizeText(val, 100))
-    .refine((val) => val.length >= 1, "Título inválido")
-    .optional(),
-  description: z
-    .string()
-    .max(300)
-    .transform((val) => sanitizeText(val, 300))
-    .optional(),
-  itemIds: z.array(safeIdSchema).max(200).optional(),
-});
+export const playlistUpdateSchema = z
+  .object({
+    id: safeIdSchema,
+    title: z
+      .string()
+      .min(1)
+      .max(100)
+      .transform((val) => sanitizeText(val, 100))
+      .refine((val) => val.length >= 1, "Título inválido")
+      .optional(),
+    description: z
+      .string()
+      .max(300)
+      .transform((val) => sanitizeText(val, 300))
+      .optional(),
+    itemIds: z.array(safeIdSchema).max(200).optional(),
+  })
+  .strict();
 
 export type SearchParamsInput = z.infer<typeof searchParamsSchema>;
 export type PlaybackProgressInput = z.infer<typeof playbackProgressSchema>;

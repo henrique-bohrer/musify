@@ -4,6 +4,7 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
 import {
   getVerifiedSessionFromRequest,
   parseSafeJsonBody,
@@ -19,10 +20,18 @@ import {
   playlistUpdateSchema,
 } from "@/lib/validators/schemas";
 
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Vary: "Cookie",
+};
+
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`pl-get:${ip}`, { limit: 60, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`pl-get:${ip}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de requisições excedido." },
@@ -30,8 +39,19 @@ export async function GET(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
-  const currentUserId = session?.userId ?? "";
+  let currentUserId = "";
+  try {
+    const session = getVerifiedSessionFromRequest(request);
+    currentUserId = session?.userId ?? "";
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+  }
+
   const items = listAccessiblePlaylists(currentUserId).map(
     ({ userId, ...publicFields }) => ({
       ...publicFields,
@@ -43,8 +63,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`pl-post:${ip}`, { limit: 30, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`pl-post:${ip}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de criação de playlists excedido." },
@@ -52,11 +75,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
       { status: 401, headers: rlHeaders }
+    );
+  }
+
+  const userRl = await checkRateLimit(`pl-post-usr:${session.userId}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!userRl.allowed) {
+    return NextResponse.json(
+      { error: "Limite de criação de playlists por sessão excedido." },
+      { status: 429, headers: { ...buildRateLimitHeaders(userRl), ...PRIVATE_HEADERS } }
     );
   }
 
@@ -87,10 +133,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const { userId: _owner, ...publicCreated } = createUserPlaylist(
-    session.userId,
-    parsed.data
-  );
+  const created = createUserPlaylist(session.userId, parsed.data);
+  if (!created) {
+    return NextResponse.json(
+      { error: "Limite máximo de playlists atingido para esta sessão." },
+      { status: 429, headers: rlHeaders }
+    );
+  }
+
+  const { userId: _owner, ...publicCreated } = created;
   void _owner;
   return NextResponse.json(
     { playlist: { ...publicCreated, isOwner: true } },
@@ -100,8 +151,11 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`pl-patch:${ip}`, { limit: 40, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`pl-patch:${ip}`, {
+    limit: 40,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de atualização excedido." },
@@ -109,7 +163,19 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },

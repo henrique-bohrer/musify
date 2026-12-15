@@ -4,6 +4,7 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
 import {
   getVerifiedSessionFromRequest,
   parseSafeJsonBody,
@@ -19,10 +20,18 @@ import {
   bookmarkDeleteSchema,
 } from "@/lib/validators/schemas";
 
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Vary: "Cookie",
+};
+
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`bm-get:${ip}`, { limit: 60, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`bm-get:${ip}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de requisições excedido." },
@@ -30,7 +39,19 @@ export async function GET(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
@@ -44,8 +65,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`bm-post:${ip}`, { limit: 40, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`bm-post:${ip}`, {
+    limit: 40,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de criação de marcadores excedido." },
@@ -53,11 +77,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
       { status: 401, headers: rlHeaders }
+    );
+  }
+
+  const userRl = await checkRateLimit(`bm-post-usr:${session.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (!userRl.allowed) {
+    return NextResponse.json(
+      { error: "Limite de criação de marcadores por sessão excedido." },
+      { status: 429, headers: { ...buildRateLimitHeaders(userRl), ...PRIVATE_HEADERS } }
     );
   }
 
@@ -91,18 +138,24 @@ export async function POST(request: Request) {
   const created = createUserBookmark(session.userId, parsed.data);
   if (!created) {
     return NextResponse.json(
-      { error: "Item de mídia não encontrado." },
+      { error: "Item de mídia não encontrado ou limite de marcadores atingido." },
       { status: 404, headers: rlHeaders }
     );
   }
 
-  return NextResponse.json({ bookmark: created }, { status: 201, headers: rlHeaders });
+  return NextResponse.json(
+    { bookmark: created },
+    { status: 201, headers: rlHeaders }
+  );
 }
 
 export async function DELETE(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`bm-del:${ip}`, { limit: 40, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`bm-del:${ip}`, {
+    limit: 40,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de requisições excedido." },
@@ -110,7 +163,19 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
@@ -151,5 +216,8 @@ export async function DELETE(request: Request) {
     );
   }
 
-  return NextResponse.json({ deleted: true }, { status: 200, headers: rlHeaders });
+  return NextResponse.json(
+    { deleted: true },
+    { status: 200, headers: rlHeaders }
+  );
 }

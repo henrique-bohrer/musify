@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { AppShell } from "@/components/layout/AppShell";
 import "./globals.css";
 
@@ -13,11 +14,14 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Opt pages into dynamic rendering so Next.js injects the per-request CSP nonce into inline scripts
+  await connection();
+
   return (
     <html lang="pt-BR" className="dark">
       <body className="font-sans antialiased selection:bg-white/20 selection:text-white">

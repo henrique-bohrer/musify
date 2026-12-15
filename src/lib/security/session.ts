@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { getSessionSigningKey } from "@/lib/security/secret";
 
 /**
  * Server-only HMAC-signed session cookie + Double-Submit CSRF protection.
  * - NEVER imported into client bundles.
+ * - Uses domain-separated HKDF key derived from MUSIFY_SESSION_SECRET.
  * - Prevents cookie forgery, CSRF, and IDOR (userId is derived strictly from verified cookie).
  */
 
@@ -11,20 +13,9 @@ export const SESSION_COOKIE_NAME = "musify_session";
 export const CSRF_COOKIE_NAME = "musify_csrf";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-// Ephemeral CSPRNG fallback when MUSIFY_SESSION_SECRET is not set in local dev
-const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString("hex");
-
-function getSigningSecret(): string {
-  const envSecret = process.env.MUSIFY_SESSION_SECRET;
-  if (envSecret && envSecret.length >= 32) {
-    return envSecret;
-  }
-  return EPHEMERAL_DEV_SECRET;
-}
-
 function hmacSign(payload: string): string {
   return crypto
-    .createHmac("sha256", getSigningSecret())
+    .createHmac("sha256", getSessionSigningKey())
     .update(payload)
     .digest("base64url");
 }
@@ -135,37 +126,74 @@ export function attachSessionCookies(
   });
 }
 
-/**
- * Validates Origin/Referer AND double-submit CSRF token bound to the HMAC session.
- */
-export function verifyMutationSecurity(
-  request: Request,
-  session: VerifiedSession
-): { ok: true } | { ok: false; reason: string } {
-  const host =
-    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-    request.headers.get("host");
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
+export function getCanonicalRequestHost(request: Request): string | null {
+  const rawHost = request.headers.get("host")?.trim();
+  if (process.env.VERCEL === "1") {
+    const forwardedHost = request.headers
+      .get("x-forwarded-host")
+      ?.split(",")[0]
+      ?.trim();
+    if (forwardedHost) return forwardedHost;
+  }
+  if (rawHost) return rawHost;
+  try {
+    return new URL(request.url).host;
+  } catch {
+    return null;
+  }
+}
 
-  if (origin && host) {
+/**
+ * Validates Fetch Metadata (Sec-Fetch-Site) and Origin/Referer host alignment.
+ */
+export function verifySameOriginRequest(
+  request: Request
+): { ok: true } | { ok: false; reason: string } {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+    return { ok: false, reason: "Requisição cross-site bloqueada (proteção CSRF)." };
+  }
+
+  const host = getCanonicalRequestHost(request);
+  const origin = request.headers.get("origin")?.trim();
+  const referer = request.headers.get("referer")?.trim();
+
+  if (origin) {
+    if (origin.toLowerCase() === "null") {
+      return { ok: false, reason: "Origem nula bloqueada (proteção CSRF)." };
+    }
     try {
       const originHost = new URL(origin).host;
-      if (originHost !== host) {
+      if (host && originHost !== host) {
         return { ok: false, reason: "Origem não autorizada (proteção CSRF)." };
       }
     } catch {
       return { ok: false, reason: "Cabeçalho Origin inválido." };
     }
-  } else if (referer && host) {
+  } else if (referer) {
     try {
       const refererHost = new URL(referer).host;
-      if (refererHost !== host) {
+      if (host && refererHost !== host) {
         return { ok: false, reason: "Referer não autorizado (proteção CSRF)." };
       }
     } catch {
       return { ok: false, reason: "Cabeçalho Referer inválido." };
     }
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Validates Fetch Metadata, Origin/Referer AND double-submit CSRF token bound to the HMAC session.
+ */
+export function verifyMutationSecurity(
+  request: Request,
+  session: VerifiedSession
+): { ok: true } | { ok: false; reason: string } {
+  const originCheck = verifySameOriginRequest(request);
+  if (!originCheck.ok) {
+    return originCheck;
   }
 
   const csrfHeader = request.headers.get("x-csrf-token")?.trim() ?? "";
@@ -182,21 +210,41 @@ export function verifyMutationSecurity(
 export async function parseSafeJsonBody(
   request: Request,
   maxBytes = 16_384
-): Promise<{ ok: true; data: unknown } | { ok: false; status: number; error: string }> {
+): Promise<
+  { ok: true; data: unknown } | { ok: false; status: number; error: string }
+> {
   const contentLength = request.headers.get("content-length");
-  if (contentLength && Number(contentLength) > maxBytes) {
-    return { ok: false, status: 413, error: "Payload excede o tamanho máximo permitido." };
+  if (contentLength !== null) {
+    const parsedLen = Number(contentLength);
+    if (!Number.isFinite(parsedLen) || parsedLen < 0) {
+      return { ok: false, status: 400, error: "Cabeçalho Content-Length inválido." };
+    }
+    if (parsedLen > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        error: "Payload excede o tamanho máximo permitido.",
+      };
+    }
   }
 
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
-    return { ok: false, status: 415, error: "Content-Type deve ser application/json." };
+    return {
+      ok: false,
+      status: 415,
+      error: "Content-Type deve ser application/json.",
+    };
   }
 
   try {
     const raw = await request.text();
     if (Buffer.byteLength(raw, "utf8") > maxBytes) {
-      return { ok: false, status: 413, error: "Payload excede o tamanho máximo permitido." };
+      return {
+        ok: false,
+        status: 413,
+        error: "Payload excede o tamanho máximo permitido.",
+      };
     }
     const parsed: unknown = JSON.parse(raw);
     return { ok: true, data: parsed };

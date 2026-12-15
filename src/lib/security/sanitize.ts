@@ -23,6 +23,8 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     lower.endsWith(".localhost") ||
     lower.endsWith(".local") ||
     lower.endsWith(".internal") ||
+    lower === "metadata.google.internal" ||
+    lower === "metadata" ||
     lower === "0.0.0.0" ||
     lower === "::1" ||
     lower === "::" ||
@@ -32,7 +34,7 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     return true;
   }
 
-  // IPv4 private / loopback / link-local / CGNAT / cloud metadata ranges
+  // IPv4 private / loopback / link-local / CGNAT / benchmark / multicast / reserved ranges
   const ipv4Match = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4Match) {
     const a = Number(ipv4Match[1]);
@@ -43,13 +45,17 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     if (a === 169 && b === 254) return true; // 169.254.0.0/16 (AWS/GCP metadata)
     if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
     if (a === 192 && b === 168) return true; // 192.168.0.0/16
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+    if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 (benchmark)
+    if (a >= 224) return true; // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved
   }
 
-  // IPv6 private / link-local / IPv4-mapped (fc00::/7, fe80::/10, ::ffff:*)
+  // IPv6 private / link-local / multicast / NAT64 / IPv4-mapped
   if (
     lower.startsWith("fc") ||
     lower.startsWith("fd") ||
+    lower.startsWith("ff") ||
+    lower.startsWith("64:ff9b:") ||
     /^fe[89ab][0-9a-f]/i.test(lower) ||
     lower.includes("::ffff:") ||
     lower.startsWith("0:0:0:0:0:ffff:")

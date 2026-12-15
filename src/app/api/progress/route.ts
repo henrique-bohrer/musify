@@ -4,6 +4,7 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
 import {
   getVerifiedSessionFromRequest,
   parseSafeJsonBody,
@@ -15,10 +16,18 @@ import {
 } from "@/lib/server/userDataStore";
 import { playbackProgressSchema } from "@/lib/validators/schemas";
 
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Vary: "Cookie",
+};
+
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`progress-get:${ip}`, { limit: 60, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`progress-get:${ip}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de requisições excedido." },
@@ -26,7 +35,19 @@ export async function GET(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
@@ -41,8 +62,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`progress-post:${ip}`, { limit: 90, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`progress-post:${ip}`, {
+    limit: 90,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de atualizações excedido." },
@@ -50,11 +74,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const session = getVerifiedSessionFromRequest(request);
+  let session;
+  try {
+    session = getVerifiedSessionFromRequest(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        { error: "Serviço temporariamente indisponível por configuração de segurança." },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    session = null;
+  }
+
   if (!session) {
     return NextResponse.json(
       { error: "Sessão autenticada obrigatória." },
       { status: 401, headers: rlHeaders }
+    );
+  }
+
+  const userRl = await checkRateLimit(`progress-post-usr:${session.userId}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!userRl.allowed) {
+    return NextResponse.json(
+      { error: "Limite de atualizações de progresso por sessão excedido." },
+      { status: 429, headers: { ...buildRateLimitHeaders(userRl), ...PRIVATE_HEADERS } }
     );
   }
 
@@ -93,5 +140,8 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ progress: saved }, { status: 200, headers: rlHeaders });
+  return NextResponse.json(
+    { progress: saved },
+    { status: 200, headers: rlHeaders }
+  );
 }

@@ -4,18 +4,29 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
+import { getCanonicalRequestHost } from "@/lib/security/session";
 import {
   SPOTIFY_OAUTH_COOKIE,
   SPOTIFY_SCOPES,
   generatePkcePair,
   getSpotifyConfig,
+  getTrustedAppOrigin,
   setEncryptedCookie,
 } from "@/lib/spotify/spotifyAuth";
 
+const PRIVATE_NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Pragma: "no-cache",
+};
+
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`sp-login:${ip}`, { limit: 20, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`sp-login:${ip}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_NO_STORE_HEADERS };
 
   if (!rl.allowed) {
     return NextResponse.json(
@@ -25,46 +36,63 @@ export async function GET(request: Request) {
   }
 
   const { configured, clientId, redirectUri } = getSpotifyConfig(request.url);
+  const appOrigin = getTrustedAppOrigin(redirectUri, request.url);
+
   if (!configured) {
-    return NextResponse.redirect(
-      new URL("/spotify?error=not_configured", request.url)
-    );
+    return NextResponse.redirect(`${appOrigin}/spotify?error=not_configured`, {
+      headers: PRIVATE_NO_STORE_HEADERS,
+    });
   }
 
   // Ensure the OAuth cookie is set on the EXACT same host as SPOTIFY_REDIRECT_URI
   // (prevents localhost vs 127.0.0.1 cookie mismatch causing invalid_state on callback)
   try {
     const redirectUrl = new URL(redirectUri);
-    const requestHost = request.headers.get("host") ?? "";
+    const requestHost = getCanonicalRequestHost(request) ?? "";
     if (requestHost && requestHost !== redirectUrl.host) {
-      return NextResponse.redirect(
-        `${redirectUrl.origin}/api/spotify/login`
-      );
+      return NextResponse.redirect(`${redirectUrl.origin}/api/spotify/login`, {
+        headers: PRIVATE_NO_STORE_HEADERS,
+      });
     }
   } catch {
-    // Proceed with default origin if redirectUri parsing fails
+    return NextResponse.redirect(`${appOrigin}/spotify?error=not_configured`, {
+      headers: PRIVATE_NO_STORE_HEADERS,
+    });
   }
 
-  const { state, codeVerifier, codeChallenge } = generatePkcePair();
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
-    scope: SPOTIFY_SCOPES,
-    redirect_uri: redirectUri,
-    state,
-    code_challenge_method: "S256",
-    code_challenge: codeChallenge,
-    show_dialog: "true",
-  });
+  try {
+    const { state, codeVerifier, codeChallenge } = generatePkcePair();
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      scope: SPOTIFY_SCOPES,
+      redirect_uri: redirectUri,
+      state,
+      code_challenge_method: "S256",
+      code_challenge: codeChallenge,
+      show_dialog: "true",
+    });
 
-  const response = NextResponse.redirect(
-    `https://accounts.spotify.com/authorize?${params.toString()}`
-  );
-  setEncryptedCookie(
-    response,
-    SPOTIFY_OAUTH_COOKIE,
-    { state, codeVerifier, createdAt: Date.now() },
-    600 // 10 minutes TTL
-  );
-  return response;
+    const response = NextResponse.redirect(
+      `https://accounts.spotify.com/authorize?${params.toString()}`,
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
+    setEncryptedCookie(
+      response,
+      SPOTIFY_OAUTH_COOKIE,
+      { state, codeVerifier, createdAt: Date.now() },
+      600 // 10 minutes TTL
+    );
+    return response;
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.redirect(
+        `${appOrigin}/spotify?error=service_unavailable`,
+        { headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+    return NextResponse.redirect(`${appOrigin}/spotify?error=oauth_error`, {
+      headers: PRIVATE_NO_STORE_HEADERS,
+    });
+  }
 }

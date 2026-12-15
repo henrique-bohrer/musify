@@ -5,15 +5,24 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
 import {
   SPOTIFY_TOKENS_COOKIE,
+  clearSpotifyCookie,
   getValidSpotifyAccessToken,
+  hasSpotifyCookie,
+  readBoundedJson,
   setEncryptedCookie,
 } from "@/lib/spotify/spotifyAuth";
 import {
   mapSpotifyTrackToEnrichedItem,
   type RawSpotifyTrack,
 } from "@/lib/spotify/spotifyMapper";
+
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Vary: "Cookie",
+};
 
 const spotifyPlaylistIdSchema = z
   .string()
@@ -30,8 +39,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`sp-pl:${ip}`, { limit: 40, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`sp-pl:${ip}`, {
+    limit: 40,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Limite de requisições excedido." },
@@ -39,12 +51,31 @@ export async function GET(
     );
   }
 
-  const auth = await getValidSpotifyAccessToken(request);
+  let auth: Awaited<ReturnType<typeof getValidSpotifyAccessToken>> = null;
+  try {
+    auth = await getValidSpotifyAccessToken(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        {
+          error:
+            "Serviço de autenticação temporariamente indisponível por configuração de segurança.",
+        },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    auth = null;
+  }
+
   if (!auth) {
-    return NextResponse.json(
+    const res = NextResponse.json(
       { error: "Conecte sua conta Spotify primeiro." },
       { status: 401, headers: rlHeaders }
     );
+    if (hasSpotifyCookie(request, SPOTIFY_TOKENS_COOKIE)) {
+      clearSpotifyCookie(res, SPOTIFY_TOKENS_COOKIE);
+    }
+    return res;
   }
 
   const { id } = await context.params;
@@ -62,28 +93,48 @@ export async function GET(
       `https://api.spotify.com/v1/playlists/${parsed.data}/items?limit=50&additional_types=track`,
       {
         headers: { Authorization: `Bearer ${auth.accessToken}` },
+        redirect: "error",
         signal: AbortSignal.timeout(8000),
         cache: "no-store",
       }
     );
 
     if (!res.ok) {
+      if (res.status === 401) {
+        const expiredRes = NextResponse.json(
+          { error: "Sessão Spotify expirada. Reconecte sua conta." },
+          { status: 401, headers: rlHeaders }
+        );
+        clearSpotifyCookie(expiredRes, SPOTIFY_TOKENS_COOKIE);
+        return expiredRes;
+      }
+
       const errorMessage =
         res.status === 403
-          ? "O Spotify (modo Development) restringiu acesso às faixas desta playlist (HTTP 403). Playlists criadas por você ou colaborativas costumam ser liberadas."
+          ? "O Spotify restringiu o acesso às faixas desta playlist. Playlists criadas por você ou colaborativas costumam ficar disponíveis."
           : res.status === 404
             ? "Playlist não encontrada no Spotify."
-            : `Spotify retornou HTTP ${res.status} ao carregar esta playlist.`;
+            : "Não foi possível carregar as faixas desta playlist no Spotify.";
 
       return NextResponse.json(
         { error: errorMessage },
-        { status: res.status === 403 ? 403 : res.status === 404 ? 404 : 502, headers: rlHeaders }
+        {
+          status: res.status === 403 ? 403 : res.status === 404 ? 404 : 502,
+          headers: rlHeaders,
+        }
       );
     }
 
-    const data = (await res.json()) as {
+    const data = await readBoundedJson<{
       items?: RawPlaylistItemEntry[];
-    };
+    }>(res, 2 * 1024 * 1024);
+
+    if (!data) {
+      return NextResponse.json(
+        { error: "Resposta inválida ao consultar playlist no Spotify." },
+        { status: 502, headers: rlHeaders }
+      );
+    }
 
     const tracks = (data.items ?? [])
       .map((entry) => mapSpotifyTrackToEnrichedItem(entry.item ?? entry.track))

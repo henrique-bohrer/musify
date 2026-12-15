@@ -48,6 +48,9 @@ function describeOAuthError(code: string): string {
   if (code === "not_configured") {
     return "A integração com o Spotify não está ativa no momento.";
   }
+  if (code === "service_unavailable") {
+    return "Serviço de autenticação temporariamente indisponível. Tente novamente mais tarde.";
+  }
   if (code.startsWith("token_exchange_failed")) {
     return "Não foi possível concluir a autenticação com o Spotify. Tente novamente.";
   }

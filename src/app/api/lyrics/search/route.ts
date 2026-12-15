@@ -53,6 +53,7 @@ interface LrcLibRecord {
 }
 
 const LRCLIB_ORIGIN = "https://lrclib.net";
+const MAX_LRCLIB_RESPONSE_BYTES = 512 * 1024; // 512 KB cap
 
 async function fetchLrcLibJson(endpointPath: string, params: URLSearchParams): Promise<unknown> {
   const url = `${LRCLIB_ORIGIN}${endpointPath}?${params.toString()}`;
@@ -62,16 +63,29 @@ async function fetchLrcLibJson(endpointPath: string, params: URLSearchParams): P
       Accept: "application/json",
       "User-Agent": "Musify/1.0 (https://github.com/musify)",
     },
+    redirect: "error",
     signal: AbortSignal.timeout(6000),
     cache: "no-store",
   });
   if (!res.ok) return null;
-  return res.json();
+  const contentLength = res.headers.get("content-length");
+  if (contentLength && Number(contentLength) > MAX_LRCLIB_RESPONSE_BYTES) {
+    return null;
+  }
+  const text = await res.text();
+  if (Buffer.byteLength(text, "utf8") > MAX_LRCLIB_RESPONSE_BYTES) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`lyrics:${ip}`, { limit: 30, windowMs: 60_000 });
+  const rl = await checkRateLimit(`lyrics:${ip}`, { limit: 30, windowMs: 60_000 });
   const rlHeaders = buildRateLimitHeaders(rl);
 
   if (!rl.allowed) {

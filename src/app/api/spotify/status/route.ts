@@ -4,18 +4,30 @@ import {
   checkRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rateLimit";
+import { isSessionSecretConfigError } from "@/lib/security/secret";
 import { resolveSafeMediaUrl, sanitizeText } from "@/lib/security/sanitize";
 import {
   SPOTIFY_TOKENS_COOKIE,
+  clearSpotifyCookie,
   getSpotifyConfig,
   getValidSpotifyAccessToken,
+  hasSpotifyCookie,
+  readBoundedJson,
   setEncryptedCookie,
 } from "@/lib/spotify/spotifyAuth";
 
+const PRIVATE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  Vary: "Cookie",
+};
+
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`sp-status:${ip}`, { limit: 60, windowMs: 60_000 });
-  const rlHeaders = buildRateLimitHeaders(rl);
+  const rl = await checkRateLimit(`sp-status:${ip}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  const rlHeaders = { ...buildRateLimitHeaders(rl), ...PRIVATE_HEADERS };
 
   if (!rl.allowed) {
     return NextResponse.json(
@@ -32,17 +44,39 @@ export async function GET(request: Request) {
     );
   }
 
-  const auth = await getValidSpotifyAccessToken(request);
+  let auth: Awaited<ReturnType<typeof getValidSpotifyAccessToken>> = null;
+  try {
+    auth = await getValidSpotifyAccessToken(request);
+  } catch (err) {
+    if (isSessionSecretConfigError(err)) {
+      return NextResponse.json(
+        {
+          configured: true,
+          connected: false,
+          apiError:
+            "Serviço de autenticação temporariamente indisponível por configuração de segurança.",
+        },
+        { status: 503, headers: rlHeaders }
+      );
+    }
+    auth = null;
+  }
+
   if (!auth) {
-    return NextResponse.json(
+    const res = NextResponse.json(
       { configured: true, connected: false },
       { status: 200, headers: rlHeaders }
     );
+    if (hasSpotifyCookie(request, SPOTIFY_TOKENS_COOKIE)) {
+      clearSpotifyCookie(res, SPOTIFY_TOKENS_COOKIE);
+    }
+    return res;
   }
 
   try {
     const meRes = await fetch("https://api.spotify.com/v1/me", {
       headers: { Authorization: `Bearer ${auth.accessToken}` },
+      redirect: "error",
       signal: AbortSignal.timeout(6000),
       cache: "no-store",
     });
@@ -50,26 +84,43 @@ export async function GET(request: Request) {
     if (!meRes.ok) {
       const apiError =
         meRes.status === 403
-          ? "Não foi possível autorizar o acesso à conta Spotify (HTTP 403)."
-          : `Não foi possível validar sua sessão Spotify (HTTP ${meRes.status}). Tente reconectar.`;
-      return NextResponse.json(
+          ? "Não foi possível autorizar o acesso à conta Spotify."
+          : "Não foi possível validar sua sessão Spotify. Tente reconectar.";
+      const res = NextResponse.json(
         { configured: true, connected: false, apiError },
+        { status: 200, headers: rlHeaders }
+      );
+      if (meRes.status === 401) {
+        clearSpotifyCookie(res, SPOTIFY_TOKENS_COOKIE);
+      }
+      return res;
+    }
+
+    const me = await readBoundedJson<{
+      display_name?: string;
+      product?: string;
+      images?: Array<{ url?: string }>;
+    }>(meRes, 131_072);
+
+    if (!me) {
+      return NextResponse.json(
+        {
+          configured: true,
+          connected: false,
+          apiError: "Resposta inválida ao consultar perfil do Spotify.",
+        },
         { status: 200, headers: rlHeaders }
       );
     }
 
-    const me = (await meRes.json()) as {
-      display_name?: string;
-      product?: string;
-      images?: Array<{ url?: string }>;
-    };
-
-    const rawProduct = typeof me.product === "string" && me.product.trim()
-      ? sanitizeText(me.product, 20)
-      : "conectado";
+    const rawProduct =
+      typeof me.product === "string" && me.product.trim()
+        ? sanitizeText(me.product, 20)
+        : "conectado";
     // Spotify Feb 2026 removed `product` from GET /v1/me in Development Mode;
     // do not assume Free when omitted — let the Web Playback SDK validate eligibility.
-    const isFreeExplicit = rawProduct.toLowerCase() === "free" || rawProduct.toLowerCase() === "open";
+    const isFreeExplicit =
+      rawProduct.toLowerCase() === "free" || rawProduct.toLowerCase() === "open";
 
     const response = NextResponse.json(
       {

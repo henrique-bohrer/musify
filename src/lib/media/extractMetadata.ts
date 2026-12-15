@@ -143,9 +143,36 @@ async function readId3v2Tags(file: File): Promise<Id3Tags> {
         (mime === "image/jpeg" || mime === "image/jpg" || mime === "image/png" || mime === "image/webp")
       ) {
         const imgBytes = payload.slice(cursor);
-        out.coverBlob = new Blob([imgBytes], {
-          type: mime === "image/jpg" ? "image/jpeg" : mime,
-        });
+        const MAX_EMBEDDED_COVER_BYTES = 6 * 1024 * 1024;
+        if (imgBytes.length >= 12 && imgBytes.length <= MAX_EMBEDDED_COVER_BYTES) {
+          const isPng =
+            imgBytes[0] === 0x89 &&
+            imgBytes[1] === 0x50 &&
+            imgBytes[2] === 0x4e &&
+            imgBytes[3] === 0x47;
+          const isJpeg =
+            imgBytes[0] === 0xff &&
+            imgBytes[1] === 0xd8 &&
+            imgBytes[2] === 0xff;
+          const isWebp =
+            imgBytes[0] === 0x52 &&
+            imgBytes[1] === 0x49 &&
+            imgBytes[2] === 0x46 &&
+            imgBytes[3] === 0x46 &&
+            imgBytes[8] === 0x57 &&
+            imgBytes[9] === 0x45 &&
+            imgBytes[10] === 0x42 &&
+            imgBytes[11] === 0x50;
+
+          if (isPng || isJpeg || isWebp) {
+            const verifiedMime = isPng
+              ? "image/png"
+              : isJpeg
+                ? "image/jpeg"
+                : "image/webp";
+            out.coverBlob = new Blob([imgBytes], { type: verifiedMime });
+          }
+        }
       }
     }
   }

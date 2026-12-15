@@ -8,7 +8,7 @@ import { AudioVisualizer } from "@/components/player/AudioVisualizer";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { buildSynchronizedLyricsObject } from "@/lib/media/lrcParser";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
-import { formatDuration } from "@/lib/security/sanitize";
+import { formatDuration, safeHexColor } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { LyricLine } from "@/types/media";
 
@@ -234,7 +234,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
           aria-label="Letras sincronizadas em tela cheia"
           className="fixed inset-0 z-50 flex flex-col bg-[#0B0D12]/96 backdrop-blur-3xl"
           style={{
-            backgroundImage: `radial-gradient(circle at 20% 25%, ${track.dominantColor}38 0%, transparent 55%), radial-gradient(circle at 80% 75%, ${track.secondaryColor}30 0%, transparent 55%)`,
+            backgroundImage: `radial-gradient(circle at 20% 25%, ${safeHexColor(track.dominantColor)}38 0%, transparent 55%), radial-gradient(circle at 80% 75%, ${safeHexColor(track.secondaryColor, "#5C7CFA")}30 0%, transparent 55%)`,
           }}
         >
           {/* Top bar */}

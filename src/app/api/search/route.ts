@@ -9,7 +9,7 @@ import { searchParamsSchema } from "@/lib/validators/schemas";
 
 export async function GET(request: Request) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`search:${ip}`, { limit: 60, windowMs: 60_000 });
+  const rl = await checkRateLimit(`search:${ip}`, { limit: 60, windowMs: 60_000 });
   const rlHeaders = buildRateLimitHeaders(rl);
 
   if (!rl.allowed) {

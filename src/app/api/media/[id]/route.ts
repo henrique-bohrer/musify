@@ -13,7 +13,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const ip = getClientIdentifier(request);
-  const rl = checkRateLimit(`media:${ip}`, { limit: 120, windowMs: 60_000 });
+  const rl = await checkRateLimit(`media:${ip}`, { limit: 120, windowMs: 60_000 });
   const rlHeaders = buildRateLimitHeaders(rl);
 
   if (!rl.allowed) {
