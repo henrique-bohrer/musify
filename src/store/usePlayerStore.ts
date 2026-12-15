@@ -59,11 +59,12 @@ function loadPersistedState(): Partial<PersistedUserState> {
         : 0.85;
 
     const safeViz: VisualizerMode =
+      parsed.visualizerMode === "fl_studio" ||
       parsed.visualizerMode === "wave" ||
       parsed.visualizerMode === "bars" ||
       parsed.visualizerMode === "orb"
         ? parsed.visualizerMode
-        : "wave";
+        : "fl_studio";
 
     const safeLiked = Array.isArray(parsed.likedIds)
       ? parsed.likedIds.filter((id): id is string => typeof id === "string").slice(0, 500)
@@ -311,7 +312,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   isShuffled: false,
   repeatMode: "off",
   mediaMode: "audio",
-  visualizerMode: "wave",
+  visualizerMode: "fl_studio",
   mediaError: null,
   spotifyEmbedTrackId: null,
 

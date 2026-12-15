@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   Bookmark,
   ChevronUp,
   Film,
@@ -23,6 +24,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { IconButton, ScrubSlider } from "@/components/design-system";
+import { FlStudioMiniScope } from "@/components/player/FlStudioMiniScope";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { ensureClientSession, syncProgressToServer } from "@/lib/api/clientSync";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
@@ -117,6 +119,11 @@ export function GlobalPlayer() {
     hydrateFromStorage();
     void ensureClientSession();
   }, [hydrateFromStorage]);
+
+  // Sync external DRM playback flag so FL Studio visualizer reacts immediately on Spotify tracks
+  useEffect(() => {
+    webAudioEngine.setExternalPlayback(isSpotifyTrack);
+  }, [isSpotifyTrack]);
 
   // Register shared audio ref
   useEffect(() => {
@@ -549,6 +556,18 @@ export function GlobalPlayer() {
 
           {/* Right: Video switch, Speed, Sleep Timer, Context panels & Volume */}
           <div className="flex flex-1 basis-[28%] items-center justify-end gap-1.5">
+            {/* Live FL Studio Toolbar Mini-Scope (always visible while playing) */}
+            <div className="flex items-center gap-1">
+              <FlStudioMiniScope width={96} height={34} />
+              <IconButton
+                label="Abrir Visualizador FL Studio em tela cheia"
+                size="sm"
+                onClick={() => openNowPlaying("visualizer")}
+              >
+                <Activity className="h-4 w-4 text-[#9EFF3D]" />
+              </IconButton>
+            </div>
+
             {/* Switch to Video Clip button */}
             <button
               type="button"
@@ -704,9 +723,10 @@ export function GlobalPlayer() {
           </div>
 
           <div
-            className="flex shrink-0 items-center gap-1"
+            className="flex shrink-0 items-center gap-1.5"
             onClick={(e) => e.stopPropagation()}
           >
+            <FlStudioMiniScope width={64} height={28} />
             <IconButton
               label={isPlaying ? "Pausar" : "Reproduzir"}
               variant="accent"

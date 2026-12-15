@@ -1,7 +1,7 @@
 export type MediaType = "music" | "podcast_episode" | "audiobook_chapter";
 export type CollectionType = "album" | "single" | "podcast_show" | "audiobook";
 export type CreatorRole = "artist" | "podcaster" | "author" | "narrator";
-export type VisualizerMode = "wave" | "bars" | "orb";
+export type VisualizerMode = "fl_studio" | "wave" | "bars" | "orb";
 export type MediaMode = "audio" | "video";
 export type RepeatMode = "off" | "all" | "one";
 export type PlaybackRate = 0.75 | 1 | 1.25 | 1.5 | 2;

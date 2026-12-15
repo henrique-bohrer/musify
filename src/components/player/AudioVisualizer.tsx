@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Activity, BarChart3, CircleDot } from "lucide-react";
+import { Activity, AudioWaveform, BarChart3, CircleDot } from "lucide-react";
 import { getSharedAudioElement } from "@/components/player/GlobalPlayer";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
@@ -24,9 +24,18 @@ const MODE_OPTIONS: {
   label: string;
   icon: typeof Activity;
 }[] = [
+  { id: "fl_studio", label: "FL Studio", icon: AudioWaveform },
   { id: "wave", label: "Ondas Fluidas", icon: Activity },
   { id: "bars", label: "Espectro", icon: BarChart3 },
   { id: "orb", label: "Pulso Radial", icon: CircleDot },
+];
+
+const FL_FREQ_LABELS = [
+  { label: "60Hz", pos: 0.08 },
+  { label: "250Hz", pos: 0.28 },
+  { label: "1kHz", pos: 0.52 },
+  { label: "4kHz", pos: 0.74 },
+  { label: "12kHz", pos: 0.92 },
 ];
 
 export function AudioVisualizer({
@@ -40,7 +49,16 @@ export function AudioVisualizer({
 }: AudioVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const peaksRef = useRef<Float32Array>(new Float32Array(48));
+  const peaksRef = useRef<Float32Array>(new Float32Array(72));
+  const peakCapsRef = useRef<Float32Array>(new Float32Array(72));
+  const peakCapHoldRef = useRef<Float32Array>(new Float32Array(72));
+  const vuPeaksRef = useRef<{ l: number; r: number; holdL: number; holdR: number }>({
+    l: 0,
+    r: 0,
+    holdL: 0,
+    holdR: 0,
+  });
+  const fallbackRef = useRef<boolean>(false);
 
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const visualizerMode = usePlayerStore((s) => s.visualizerMode);
@@ -103,11 +121,246 @@ export function AudioVisualizer({
       ctx.clearRect(0, 0, width, height);
 
       const bands = webAudioEngine.getBands(isPlaying, elapsedSec);
-      if (bands.isFallback !== isFallbackMode) {
+      if (bands.isFallback !== fallbackRef.current) {
+        fallbackRef.current = bands.isFallback;
         setIsFallbackMode(bands.isFallback);
       }
 
-      if (visualizerMode === "wave") {
+      if (visualizerMode === "fl_studio") {
+        // MODE 0: FL Studio Wave Candy + Parametric EQ 2 Spectrum + Stereo dB Peak Meter
+        const showVuMeter = width >= 300;
+        const meterAreaW = showVuMeter ? 46 : 0;
+        const plotLeft = 6;
+        const plotTop = 8;
+        const plotRight = width - meterAreaW - 8;
+        const plotBottom = height - 18;
+        const plotW = Math.max(80, plotRight - plotLeft);
+        const plotH = Math.max(48, plotBottom - plotTop);
+
+        // Recessed DAW dark screen backdrop
+        const bgGrad = ctx.createLinearGradient(0, plotTop, 0, plotBottom);
+        bgGrad.addColorStop(0, "#0A0D12");
+        bgGrad.addColorStop(1, "#10161F");
+        ctx.fillStyle = bgGrad;
+        ctx.beginPath();
+        ctx.roundRect(plotLeft, plotTop, plotW, plotH, 6);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Technical DAW horizontal dB grid lines
+        const dbLines = [
+          { yFrac: 0.16, label: "-6" },
+          { yFrac: 0.42, label: "-12" },
+          { yFrac: 0.68, label: "-24" },
+          { yFrac: 0.5, label: "" }, // Center oscilloscope axis
+        ];
+        ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "left";
+        for (const row of dbLines) {
+          const y = plotTop + row.yFrac * plotH;
+          ctx.beginPath();
+          ctx.moveTo(plotLeft + 1, y);
+          ctx.lineTo(plotRight - 1, y);
+          ctx.strokeStyle =
+            row.label === "" ? "rgba(163,255,18,0.16)" : "rgba(255,255,255,0.05)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          if (row.label) {
+            ctx.fillStyle = "rgba(156,164,184,0.45)";
+            ctx.fillText(row.label, plotLeft + 5, y - 2);
+          }
+        }
+
+        // Frequency markers along the bottom axis
+        ctx.fillStyle = "rgba(156,164,184,0.58)";
+        ctx.textAlign = "center";
+        for (const f of FL_FREQ_LABELS) {
+          const x = plotLeft + f.pos * plotW;
+          ctx.beginPath();
+          ctx.moveTo(x, plotTop + 1);
+          ctx.lineTo(x, plotBottom - 1);
+          ctx.strokeStyle = "rgba(255,255,255,0.035)";
+          ctx.stroke();
+          ctx.fillText(f.label, x, height - 4);
+        }
+
+        // Logarithmic LED Spectrum Analyzer (FL Studio classic green -> lime -> orange -> red)
+        const { bins } = webAudioEngine.sampleFrequency(isPlaying, elapsedSec);
+        const barCount = Math.min(64, Math.max(24, Math.floor(plotW / 8)));
+        const gap = 2;
+        const innerPad = 6;
+        const usableW = plotW - innerPad * 2;
+        const barW = Math.max(2, (usableW - gap * (barCount - 1)) / barCount);
+        const startX = plotLeft + innerPad;
+        const maxBarH = plotH - 8;
+        const baseY = plotBottom - 2;
+
+        const barGrad = ctx.createLinearGradient(0, baseY, 0, plotTop + 4);
+        barGrad.addColorStop(0, "rgba(16, 185, 129, 0.72)");
+        barGrad.addColorStop(0.55, "rgba(132, 245, 58, 0.78)");
+        barGrad.addColorStop(0.82, "rgba(255, 149, 0, 0.88)");
+        barGrad.addColorStop(1, "rgba(255, 59, 48, 0.95)");
+
+        const peaks = peaksRef.current;
+        const caps = peakCapsRef.current;
+        const capHolds = peakCapHoldRef.current;
+
+        for (let i = 0; i < barCount; i++) {
+          // Logarithmic bin range mapping (~20Hz -> ~16kHz)
+          const t0 = i / barCount;
+          const t1 = (i + 1) / barCount;
+          const startBin = Math.max(1, Math.floor(Math.pow(t0, 2.05) * (bins.length * 0.72)));
+          const endBin = Math.max(
+            startBin + 1,
+            Math.min(bins.length, Math.floor(Math.pow(t1, 2.05) * (bins.length * 0.72)))
+          );
+
+          let maxVal = 0;
+          for (let b = startBin; b < endBin; b++) {
+            const v = bins[b] ?? 0;
+            if (v > maxVal) maxVal = v;
+          }
+
+          const norm = isPlaying ? maxVal / 255 : 0.025;
+          const targetH = Math.max(2, norm * maxBarH);
+
+          const prevH = peaks[i] ?? 2;
+          const smoothedH =
+            targetH > prevH
+              ? prevH + (targetH - prevH) * 0.58
+              : Math.max(2, prevH - Math.max(1.8, (prevH - targetH) * 0.16));
+          peaks[i] = smoothedH;
+
+          // Peak Hold cap physics (FL Studio Parametric EQ / Wave Candy)
+          const prevCap = caps[i] ?? 2;
+          if (smoothedH >= prevCap) {
+            caps[i] = smoothedH;
+            capHolds[i] = 14; // hold frames at top
+          } else if ((capHolds[i] ?? 0) > 0) {
+            capHolds[i] = (capHolds[i] ?? 0) - 1;
+          } else {
+            caps[i] = Math.max(smoothedH, prevCap - 1.35);
+          }
+
+          const x = startX + i * (barW + gap);
+          const y = baseY - smoothedH;
+
+          ctx.fillStyle = barGrad;
+          ctx.fillRect(x, y, barW, smoothedH);
+
+          // Subtle horizontal LED segment cutouts
+          ctx.fillStyle = "rgba(10, 13, 18, 0.38)";
+          for (let sy = baseY - 4; sy > y; sy -= 5) {
+            ctx.fillRect(x, sy, barW, 1.2);
+          }
+
+          // Bright peak-hold cap
+          const capY = baseY - (caps[i] ?? smoothedH) - 2;
+          const capRatio = (caps[i] ?? 0) / maxBarH;
+          ctx.fillStyle =
+            capRatio > 0.85 ? "#FF453A" : capRatio > 0.62 ? "#FF9F0A" : "#C8FF6B";
+          ctx.fillRect(x, Math.max(plotTop + 2, capY), barW, 2);
+        }
+
+        // Zero-crossing stabilized Wave Candy Oscilloscope overlaid cleanly
+        const { points } = webAudioEngine.sampleTriggeredWaveform(
+          isPlaying,
+          elapsedSec,
+          Math.min(256, Math.max(128, Math.floor(plotW / 2)))
+        );
+        const centerY = plotTop + plotH * 0.5;
+        const ampScale = plotH * 0.42;
+
+        // Soft glow fill under oscilloscope trace
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(plotLeft + 1, plotTop + 1, plotW - 2, plotH - 2);
+        ctx.clip();
+
+        ctx.beginPath();
+        for (let i = 0; i < points.length; i++) {
+          const x = plotLeft + (i / (points.length - 1)) * plotW;
+          const sample = points[i] ?? 0;
+          const y = centerY - sample * ampScale;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+
+        // Crisp neon FL Studio Wave Candy trace
+        ctx.strokeStyle = isPlaying ? "#B6FF3B" : "rgba(182, 255, 59, 0.32)";
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = isPlaying ? 10 : 0;
+        ctx.shadowColor = "#8DF542";
+        ctx.stroke();
+
+        // Highlight inner core line for razor-sharp oscilloscope readability
+        ctx.strokeStyle = isPlaying ? "rgba(255, 255, 255, 0.85)" : "rgba(255,255,255,0.2)";
+        ctx.lineWidth = 0.9;
+        ctx.shadowBlur = 0;
+        ctx.stroke();
+        ctx.restore();
+
+        // Stereo Peak Meter (FL Studio Mixer L/R VU strip on the right)
+        if (showVuMeter) {
+          const vuX = plotRight + 10;
+          const vuW = meterAreaW - 8;
+          const channelW = Math.floor((vuW - 5) / 2);
+          const vu = vuPeaksRef.current;
+
+          const targetL = isPlaying ? bands.rmsL : 0;
+          const targetR = isPlaying ? bands.rmsR : 0;
+          vu.l = targetL > vu.l ? targetL : Math.max(0, vu.l - 0.035);
+          vu.r = targetR > vu.r ? targetR : Math.max(0, vu.r - 0.035);
+          vu.holdL = Math.max(vu.l, Math.max(0, vu.holdL - 0.008));
+          vu.holdR = Math.max(vu.r, Math.max(0, vu.holdR - 0.008));
+
+          // Meter background housing
+          ctx.fillStyle = "#0A0D12";
+          ctx.beginPath();
+          ctx.roundRect(vuX - 2, plotTop, vuW + 4, plotH, 5);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.08)";
+          ctx.stroke();
+
+          const vuGrad = ctx.createLinearGradient(0, plotBottom - 2, 0, plotTop + 2);
+          vuGrad.addColorStop(0, "#10B981");
+          vuGrad.addColorStop(0.65, "#8DF542");
+          vuGrad.addColorStop(0.84, "#FF9F0A");
+          vuGrad.addColorStop(1, "#FF3B30");
+
+          const drawChannel = (cx: number, level: number, hold: number) => {
+            const innerH = plotH - 6;
+            const fillH = Math.max(0, Math.min(innerH, level * innerH));
+            const topY = plotBottom - 3 - fillH;
+            ctx.fillStyle = "rgba(255,255,255,0.05)";
+            ctx.fillRect(cx, plotTop + 3, channelW, innerH);
+            if (fillH > 0) {
+              ctx.fillStyle = vuGrad;
+              ctx.fillRect(cx, topY, channelW, fillH);
+            }
+            // Hold peak line
+            if (hold > 0.02) {
+              const holdY = plotBottom - 3 - Math.min(innerH, hold * innerH);
+              ctx.fillStyle = hold > 0.85 ? "#FF3B30" : "#FFFFFF";
+              ctx.fillRect(cx, holdY, channelW, 2);
+            }
+          };
+
+          drawChannel(vuX + 1, vu.l, vu.holdL);
+          drawChannel(vuX + channelW + 4, vu.r, vu.holdR);
+
+          // Live dB label below VU meter
+          ctx.fillStyle =
+            bands.peakDb > -3 ? "#FF453A" : "rgba(182, 255, 59, 0.85)";
+          ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.textAlign = "center";
+          const dbText = isPlaying ? `${Math.round(bands.peakDb)}dB` : "-∞dB";
+          ctx.fillText(dbText, vuX + vuW / 2, height - 4);
+        }
+      } else if (visualizerMode === "wave") {
         // MODE 1: Organic Wave (multi-layered smooth waveform)
         const { samples } = webAudioEngine.sampleTimeDomain(isPlaying, elapsedSec);
         const centerY = height / 2;
@@ -120,7 +373,9 @@ export function AudioVisualizer({
 
         for (const layer of layers) {
           ctx.beginPath();
-          const stepCount = 64;
+          const stepCount = 96;
+          let prevX = 0;
+          let prevY = centerY;
           for (let i = 0; i <= stepCount; i++) {
             const t = i / stepCount;
             const x = t * width;
@@ -129,26 +384,28 @@ export function AudioVisualizer({
               Math.floor(t * (samples.length - 1))
             );
             const rawNorm = ((samples[sampleIdx] ?? 128) - 128) / 128;
-            // Taper edges gently toward zero
             const windowEnvelope = Math.sin(t * Math.PI);
             const idleBreathe = isPlaying
               ? Math.sin(t * Math.PI * 3 + elapsedSec * 2.4 + layer.phase) *
-                (8 + bands.bass * 26)
+                (6 + bands.bass * 22)
               : Math.sin(t * Math.PI * 2 + layer.phase) * 3;
             const y =
               centerY +
-              (rawNorm * (height * 0.34) + idleBreathe) *
+              (rawNorm * (height * 0.38) + idleBreathe) *
                 layer.ampScale *
                 windowEnvelope;
 
             if (i === 0) {
               ctx.moveTo(x, y);
             } else {
-              const prevX = ((i - 1) / stepCount) * width;
               const midX = (prevX + x) / 2;
-              ctx.quadraticCurveTo(prevX, y, midX, y);
+              const midY = (prevY + y) / 2;
+              ctx.quadraticCurveTo(prevX, prevY, midX, midY);
             }
+            prevX = x;
+            prevY = y;
           }
+          ctx.lineTo(prevX, prevY);
           ctx.strokeStyle = layer.color;
           ctx.globalAlpha = layer.alpha;
           ctx.lineWidth = layer.lineWidth;
@@ -161,8 +418,8 @@ export function AudioVisualizer({
       } else if (visualizerMode === "bars") {
         // MODE 2: Minimalist Spectrum Bars with smooth peak decay
         const { bins } = webAudioEngine.sampleFrequency(isPlaying, elapsedSec);
-        const barCount = Math.min(44, Math.max(24, Math.floor(width / 14)));
-        const gap = 5;
+        const barCount = Math.min(48, Math.max(24, Math.floor(width / 12)));
+        const gap = 4;
         const barWidth = Math.max(3, (width - gap * (barCount - 1) - 24) / barCount);
         const startX = (width - (barCount * barWidth + (barCount - 1) * gap)) / 2;
         const maxBarH = height - 28;
@@ -175,15 +432,13 @@ export function AudioVisualizer({
         grad.addColorStop(1, "#FFFFFF");
 
         for (let i = 0; i < barCount; i++) {
-          // Logarithmic bin mapping so bass/mid/treble are evenly represented
           const binIdx = Math.min(
             bins.length - 1,
-            Math.floor(Math.pow(i / barCount, 1.35) * (bins.length * 0.82))
+            Math.floor(Math.pow(i / barCount, 1.85) * (bins.length * 0.72))
           );
           const value = isPlaying ? (bins[binIdx] ?? 0) / 255 : 0.04;
           const targetH = Math.max(4, value * maxBarH);
 
-          // Smooth peak decay
           const prev = peaks[i] ?? 4;
           const smoothed =
             targetH > prev ? prev + (targetH - prev) * 0.45 : Math.max(4, prev - 1.6);
@@ -205,7 +460,6 @@ export function AudioVisualizer({
         const baseRadius = Math.min(width, height) * 0.28;
         const bassBoost = isPlaying ? bands.bass * 22 : 0;
 
-        // Ambient glow halo
         const halo = ctx.createRadialGradient(
           cx,
           cy,
@@ -222,11 +476,10 @@ export function AudioVisualizer({
         ctx.arc(cx, cy, baseRadius * 1.9 + bassBoost, 0, Math.PI * 2);
         ctx.fill();
 
-        // Outer radial frequency ring
         const spokes = 60;
         for (let i = 0; i < spokes; i++) {
           const angle = (i / spokes) * Math.PI * 2 - Math.PI / 2 + elapsedSec * 0.15;
-          const binIdx = Math.floor((i / spokes) * (bins.length * 0.65));
+          const binIdx = Math.floor(Math.pow(i / spokes, 1.6) * (bins.length * 0.65));
           const mag = isPlaying ? (bins[binIdx] ?? 0) / 255 : 0.06;
           const innerR = baseRadius + 8 + bassBoost * 0.35;
           const outerR = innerR + 6 + mag * 34;
@@ -253,7 +506,6 @@ export function AudioVisualizer({
       }
     };
 
-    // Draw initial frame (idle or active)
     if (isPlaying && !isTabHidden) {
       rafId = window.requestAnimationFrame(drawFrame);
     } else {
@@ -266,15 +518,7 @@ export function AudioVisualizer({
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [
-    isPlaying,
-    isTabHidden,
-    visualizerMode,
-    safePrimary,
-    safeSecondary,
-    height,
-    isFallbackMode,
-  ]);
+  }, [isPlaying, isTabHidden, visualizerMode, safePrimary, safeSecondary, height]);
 
   return (
     <div
@@ -289,14 +533,18 @@ export function AudioVisualizer({
             <span
               className={[
                 "h-2 w-2 rounded-full",
-                isPlaying ? "bg-[#FA2D48]" : "bg-[#52525B]",
+                isPlaying
+                  ? visualizerMode === "fl_studio"
+                    ? "bg-[#8DF542] shadow-[0_0_8px_#8DF542]"
+                    : "bg-[#FA2D48]"
+                  : "bg-[#52525B]",
               ].join(" ")}
             />
             <span className="text-xs font-medium text-[#A1A1AA]">
               {isPlaying
                 ? isFallbackMode
-                  ? "Tocando agora"
-                  : "Áudio ao vivo"
+                  ? "Visualizador reativo"
+                  : "Análise FFT ao vivo (2048)"
                 : "Em pausa"}
             </span>
           </div>
@@ -304,7 +552,7 @@ export function AudioVisualizer({
           <div
             role="radiogroup"
             aria-label="Modo do visualizador"
-            className="flex items-center gap-1 rounded-lg bg-[#111113] p-0.5 ring-1 ring-white/[0.07]"
+            className="flex flex-wrap items-center gap-1 rounded-lg bg-[#111113] p-0.5 ring-1 ring-white/[0.07]"
           >
             {MODE_OPTIONS.map(({ id, label, icon: Icon }) => {
               const active = visualizerMode === id;
@@ -318,7 +566,9 @@ export function AudioVisualizer({
                   className={[
                     "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition",
                     active
-                      ? "bg-white/[0.12] text-white"
+                      ? id === "fl_studio"
+                        ? "bg-[#8DF542]/18 text-[#C8FF6B] ring-1 ring-[#8DF542]/35"
+                        : "bg-white/[0.12] text-white"
                       : "text-[#A1A1AA] hover:text-white",
                   ].join(" ")}
                 >

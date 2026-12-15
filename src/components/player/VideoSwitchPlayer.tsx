@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { IconButton, ScrubSlider } from "@/components/design-system";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
+import { webAudioEngine } from "@/lib/audio/webAudioEngine";
 import { isPlayableClientMediaUrl } from "@/lib/media/localMediaDb";
 import { formatDuration } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -109,6 +110,8 @@ export function VideoSwitchPlayer() {
     if (!video || !isVisible) return;
 
     if (isPlaying) {
+      webAudioEngine.connectElement(video);
+      void webAudioEngine.resume();
       video.play().catch(() => {
         setIsPlaying(false);
       });

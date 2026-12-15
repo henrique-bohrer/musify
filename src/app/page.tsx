@@ -84,7 +84,7 @@ export default function HomePage() {
   const setLyricsFullscreen = usePlayerStore((s) => s.setLyricsFullscreen);
   const setMediaMode = usePlayerStore((s) => s.setMediaMode);
 
-  const [showLiveVisualizer, setShowLiveVisualizer] = useState(false);
+  const [showLiveVisualizer, setShowLiveVisualizer] = useState(true);
 
   const allItems = [...customItems, ...ENRICHED_CATALOG];
   const activeTrack =
