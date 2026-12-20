@@ -32,9 +32,17 @@ export interface Collection {
   isExplicit: boolean;
 }
 
+export interface LyricWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface LyricLine {
   timeMs: number;
+  endTimeMs?: number;
   text: string;
+  words?: LyricWord[];
 }
 
 export interface SynchronizedLyrics {

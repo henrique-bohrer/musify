@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
@@ -40,6 +40,7 @@ import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { toast } from "@/components/liquid-glass/glass-toast";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
+import { KaraokeLyrics } from "@/components/player/KaraokeLyrics";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import {
@@ -80,7 +81,6 @@ export function NowPlayingFullscreen() {
   const closeNowPlaying = usePlayerStore((s) => s.closeNowPlaying);
   const setNowPlayingTab = usePlayerStore((s) => s.setNowPlayingTab);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
-  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
   const seekRelative = usePlayerStore((s) => s.seekRelative);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
@@ -97,9 +97,6 @@ export function NowPlayingFullscreen() {
   const attachLyricsToTrack = usePlayerStore((s) => s.attachLyricsToTrack);
   const setSleepTimerOpen = usePlayerStore((s) => s.setSleepTimerOpen);
 
-  const activeLineRef = useRef<HTMLButtonElement | null>(null);
-  const userScrollingUntilRef = useRef<number>(0);
-
   const [mobileSection, setMobileSection] = useState<"player" | NowPlayingTab>("player");
   const [searchingLrc, setSearchingLrc] = useState(false);
   const [bookmarkNote, setBookmarkNote] = useState("");
@@ -114,6 +111,7 @@ export function NowPlayingFullscreen() {
 
   const coverSrc = resolvePlayableClientUrl(track.resolvedCoverUrl);
   const isLiked = likedIds.includes(track.id);
+  const isSpotifyTrack = track.source === "spotify" && Boolean(track.spotifyUri);
   const isSpokenFormat =
     track.type === "podcast_episode" || track.type === "audiobook_chapter";
   const hasVideo = Boolean(track.videoUrl && isPlayableClientMediaUrl(track.videoUrl));
@@ -122,31 +120,6 @@ export function NowPlayingFullscreen() {
     () => bookmarks.filter((b) => b.mediaItemId === track.id),
     [bookmarks, track.id]
   );
-
-  const currentMs = currentTime * 1000;
-  const activeLyricIndex = useMemo(() => {
-    if (lines.length === 0) return -1;
-    let found = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (line && currentMs >= line.timeMs) {
-        found = i;
-      } else {
-        break;
-      }
-    }
-    return found;
-  }, [lines, currentMs]);
-
-  useEffect(() => {
-    if (!isOpen || activeLyricIndex < 0) return;
-    if (activeTab !== "lyrics" && mobileSection !== "lyrics") return;
-    if (Date.now() < userScrollingUntilRef.current) return;
-    activeLineRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [activeLyricIndex, isOpen, activeTab, mobileSection]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -161,11 +134,6 @@ export function NowPlayingFullscreen() {
     const idx = PLAYBACK_RATES.indexOf(playbackRate);
     const next = PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length] ?? 1;
     setPlaybackRate(next);
-  };
-
-  const handleVerseClick = (timeMs: number) => {
-    requestSeek(timeMs / 1000);
-    if (!isPlaying) setIsPlaying(true);
   };
 
   const handleFetchLrcLib = async () => {
@@ -266,44 +234,15 @@ export function NowPlayingFullscreen() {
       }
 
       return (
-        <div
-          onWheel={() => {
-            userScrollingUntilRef.current = Date.now() + 3500;
-          }}
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)",
-            maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)",
-          }}
-          className="flex h-full flex-col gap-3 overflow-y-auto px-2 py-28 pr-4"
-        >
-          {lines.map((line, i) => {
-            const isActive = i === activeLyricIndex;
-            const isPast = i < activeLyricIndex;
-            return (
-              <motion.button
-                key={`${line.timeMs}-${i}`}
-                ref={isActive ? activeLineRef : null}
-                type="button"
-                animate={{
-                  scale: isActive ? 1.02 : 1,
-                  opacity: isActive ? 1 : isPast ? 0.32 : 0.56,
-                }}
-                transition={{ duration: 0.28 }}
-                onClick={() => handleVerseClick(line.timeMs)}
-                className={[
-                  "origin-left rounded-xl px-3 py-2 text-left font-display tracking-tight transition-colors hover:bg-white/[0.06] hover:opacity-100",
-                  isActive
-                    ? "text-2xl font-bold leading-snug text-white md:text-[34px] md:leading-[1.24]"
-                    : "text-xl font-semibold leading-snug text-white/85 md:text-[30px] md:leading-[1.26]",
-                ].join(" ")}
-              >
-                {line.text}
-              </motion.button>
-            );
-          })}
-        </div>
+        <KaraokeLyrics
+          key={track.id}
+          lines={lines}
+          durationSeconds={duration || track.durationSeconds}
+          accentColor={track.dominantColor}
+          isSpotifyTrack={isSpotifyTrack}
+          variant="stage"
+          sourceAttribution={track.lyrics?.sourceAttribution}
+        />
       );
     }
 

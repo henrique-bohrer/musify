@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Maximize2, Minimize2, Pause, Play, Sparkles, X } from "lucide-react";
 import { GlassButton } from "@/components/liquid-glass";
 import { toast } from "@/components/liquid-glass/glass-toast";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
+import { KaraokeLyrics } from "@/components/player/KaraokeLyrics";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { buildSynchronizedLyricsObject } from "@/lib/media/lrcParser";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
-import { formatDuration, safeHexColor } from "@/lib/security/sanitize";
+import { safeHexColor } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import type { LyricLine } from "@/types/media";
 
@@ -20,18 +21,14 @@ export interface LyricsPanelProps {
 export function LyricsPanel({ variant }: LyricsPanelProps) {
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const customItems = usePlayerStore((s) => s.customItems);
-  const currentTime = usePlayerStore((s) => s.currentTime);
+  const duration = usePlayerStore((s) => s.duration);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isLyricsFullscreen = usePlayerStore((s) => s.isLyricsFullscreen);
-  const requestSeek = usePlayerStore((s) => s.requestSeek);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
-  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const setLyricsFullscreen = usePlayerStore((s) => s.setLyricsFullscreen);
   const setContextPanel = usePlayerStore((s) => s.setContextPanel);
   const attachLyricsToTrack = usePlayerStore((s) => s.attachLyricsToTrack);
 
-  const activeLineRef = useRef<HTMLButtonElement | null>(null);
-  const userScrollingUntilRef = useRef<number>(0);
   const [searchingLrc, setSearchingLrc] = useState(false);
 
   const track = useMemo(
@@ -42,7 +39,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
     [currentTrackId, customItems]
   );
   const lines = useMemo(() => track.lyrics?.lines ?? [], [track]);
-  const currentMs = currentTime * 1000;
+  const isSpotifyTrack = track.source === "spotify" && Boolean(track.spotifyUri);
 
   const handleFetchFromLrcLib = async () => {
     setSearchingLrc(true);
@@ -82,29 +79,6 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
     }
   };
 
-  const activeIndex = useMemo(() => {
-    if (lines.length === 0) return -1;
-    let found = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (line && currentMs >= line.timeMs) {
-        found = i;
-      } else {
-        break;
-      }
-    }
-    return found;
-  }, [lines, currentMs]);
-
-  useEffect(() => {
-    if (activeIndex < 0) return;
-    if (Date.now() < userScrollingUntilRef.current) return;
-    activeLineRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [activeIndex, variant, isLyricsFullscreen]);
-
   useEffect(() => {
     if (variant !== "fullscreen" || !isLyricsFullscreen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -114,14 +88,9 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [variant, isLyricsFullscreen, setLyricsFullscreen]);
 
-  const handleVerseClick = (timeMs: number) => {
-    requestSeek(timeMs / 1000);
-    if (!isPlaying) setIsPlaying(true);
-  };
-
   if (variant === "drawer") {
     return (
-      <div className="flex h-full flex-col gap-3">
+      <div className="flex h-full min-h-0 flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="truncate font-display text-sm font-semibold text-white">
@@ -148,43 +117,22 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
           secondaryColor={track.secondaryColor}
           coverUrl={track.resolvedCoverUrl}
           trackTitle={track.title}
-          height={110}
+          height={104}
           showModeSwitcher={false}
-          className="p-2"
+          className="shrink-0 p-2"
         />
 
         {lines.length > 0 ? (
-          <div
-            onWheel={() => {
-              userScrollingUntilRef.current = Date.now() + 3500;
-            }}
-            className="flex-1 space-y-2 overflow-y-auto py-8 pr-1"
-          >
-            {lines.map((line, i) => {
-              const isActive = i === activeIndex;
-              const isPast = i < activeIndex;
-              return (
-                <button
-                  key={`${line.timeMs}-${i}`}
-                  ref={isActive ? activeLineRef : null}
-                  type="button"
-                  onClick={() => handleVerseClick(line.timeMs)}
-                  className={[
-                    "group flex w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-300",
-                    isActive
-                      ? "bg-white/[0.11] text-base font-semibold text-white"
-                      : isPast
-                        ? "text-sm text-[#A1A1AA]/55 hover:bg-white/[0.04] hover:text-white"
-                        : "text-sm text-[#A1A1AA] hover:bg-white/[0.05] hover:text-white",
-                  ].join(" ")}
-                >
-                  <span>{line.text}</span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#71717A] opacity-0 transition group-hover:opacity-100">
-                    {formatDuration(line.timeMs / 1000)}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="min-h-0 flex-1">
+            <KaraokeLyrics
+              key={track.id}
+              lines={lines}
+              durationSeconds={duration || track.durationSeconds}
+              accentColor={track.dominantColor}
+              isSpotifyTrack={isSpotifyTrack}
+              variant="drawer"
+              sourceAttribution={track.lyrics?.sourceAttribution}
+            />
           </div>
         ) : (
           <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-xs text-[#A1A1AA]">
@@ -300,42 +248,21 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                 showModeSwitcher
               />
               <p className="text-center font-mono text-xs text-[#A1A1AA]">
-                Clique em qualquer verso para pular o áudio exatamente para aquele instante
+                Clique em qualquer verso ou palavra para saltar exatamente para aquele instante
               </p>
             </div>
 
-            <div
-              onWheel={() => {
-                userScrollingUntilRef.current = Date.now() + 3500;
-              }}
-              className="flex min-h-0 flex-col gap-3 overflow-y-auto py-24 pr-2 lg:col-span-7"
-            >
+            <div className="flex h-full min-h-0 flex-col lg:col-span-7">
               {lines.length > 0 ? (
-                lines.map((line, i) => {
-                  const isActive = i === activeIndex;
-                  const isPast = i < activeIndex;
-                  return (
-                    <motion.button
-                      key={`${line.timeMs}-${i}`}
-                      ref={isActive ? activeLineRef : null}
-                      type="button"
-                      animate={{
-                        scale: isActive ? 1.02 : 1,
-                        opacity: isActive ? 1 : isPast ? 0.36 : 0.62,
-                      }}
-                      transition={{ duration: 0.3 }}
-                      onClick={() => handleVerseClick(line.timeMs)}
-                      className={[
-                        "origin-left rounded-2xl px-4 py-3 text-left font-display transition-colors hover:bg-white/[0.05] hover:opacity-100",
-                        isActive
-                          ? "text-2xl font-bold text-white md:text-4xl"
-                          : "text-xl font-medium text-[#D1D7E6] md:text-3xl",
-                      ].join(" ")}
-                    >
-                      {line.text}
-                    </motion.button>
-                  );
-                })
+                <KaraokeLyrics
+                  key={track.id}
+                  lines={lines}
+                  durationSeconds={duration || track.durationSeconds}
+                  accentColor={track.dominantColor}
+                  isSpotifyTrack={isSpotifyTrack}
+                  variant="stage"
+                  sourceAttribution={track.lyrics?.sourceAttribution}
+                />
               ) : (
                 <div className="my-auto rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
                   <p className="font-display text-lg font-semibold text-white">
