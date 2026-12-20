@@ -16,6 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { GlassPanel } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { ensureClientSession } from "@/lib/api/clientSync";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import type { MappedSpotifyPlaylistSummary } from "@/lib/spotify/spotifyMapper";
@@ -68,7 +75,6 @@ export default function SpotifyPage() {
     useState<MappedSpotifyPlaylistSummary | null>(null);
   const [selectedTracks, setSelectedTracks] = useState<EnrichedMediaItem[]>([]);
   const [connectedBanner, setConnectedBanner] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sdkState, setSdkState] = useState<SpotifyEngineSnapshot>(() =>
     spotifyWebPlayback.getSnapshot()
@@ -82,7 +88,6 @@ export default function SpotifyPage() {
   const registerSpotifyItems = usePlayerStore((s) => s.registerSpotifyItems);
   const importSpotifyPlaylist = usePlayerStore((s) => s.importSpotifyPlaylist);
 
-  // Subscribe to Spotify Web Playback SDK state
   useEffect(() => {
     return spotifyWebPlayback.subscribe(setSdkState);
   }, []);
@@ -150,7 +155,6 @@ export default function SpotifyPage() {
       if (data.warnings && data.warnings.length > 0) {
         setErrorMsg(data.warnings.join(" "));
       }
-      // Automatically open first playlist so user immediately sees tracks right on this page
       if (loadedPlaylists.length > 0) {
         void handleSelectPlaylist(loadedPlaylists[0]!);
       }
@@ -164,7 +168,6 @@ export default function SpotifyPage() {
   useEffect(() => {
     let cancelled = false;
 
-    // Inspect OAuth callback query parameters (?connected=1 or ?error=...)
     const params = new URLSearchParams(window.location.search);
     const justConnected = params.get("connected") === "1";
     const oauthErr = params.get("error");
@@ -190,11 +193,10 @@ export default function SpotifyPage() {
         if (data.connected) {
           setConnectedBanner(
             justConnected
-              ? `Conexão com o Spotify concluída com sucesso! Bem-vindo(a), ${data.profile?.displayName ?? "ouvinte"}. Suas músicas e playlists estão listadas abaixo.`
-              : `Conta Spotify conectada com sucesso (${data.profile?.displayName ?? "Spotify"}).`
+              ? `Conexão com o Spotify concluída com sucesso! Bem-vindo(a), ${data.profile?.displayName ?? "ouvinte"}.`
+              : `Conta Spotify conectada (${data.profile?.displayName ?? "Spotify"}).`
           );
           void loadSpotifyLibrary();
-          // Always initialize Web Playback SDK when connected (Spotify Feb 2026 removed `product` from /v1/me)
           void spotifyWebPlayback.connect(usePlayerStore.getState().volume);
         }
       })
@@ -225,7 +227,7 @@ export default function SpotifyPage() {
     setSelectedPlaylist(null);
     setSelectedTracks([]);
     setConnectedBanner(null);
-    setFeedback("Conta Spotify desconectada com segurança.");
+    toast("Conta Spotify desconectada");
     setStatus((prev) =>
       prev ? { ...prev, connected: false, profile: undefined } : prev
     );
@@ -257,9 +259,9 @@ export default function SpotifyPage() {
   ) => {
     const created = importSpotifyPlaylist(title, description, coverUrl, tracks);
     if (created) {
-      setFeedback(
-        `Playlist "${created.title}" (${tracks.length} faixas) importada para a sua Biblioteca do Musify!`
-      );
+      toast.success(`"${created.title}" importada para a Biblioteca`, {
+        description: `${tracks.length} faixas adicionadas`,
+      });
     }
   };
 
@@ -279,41 +281,42 @@ export default function SpotifyPage() {
         </div>
 
         {status?.connected && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+          <GlassButtonGroup
+            size="md"
+            material="tinted"
+            aria-label="Ações da conta Spotify"
+            className="bg-[#1e1e23] text-white"
+          >
+            <GlassButtonGroupItem
               disabled={loadingLibrary}
               onClick={() => void loadSpotifyLibrary()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/12 disabled:opacity-50"
             >
-              <RefreshCw
-                className={loadingLibrary ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
-              />
-              Atualizar músicas
-            </button>
-            <button
-              type="button"
+              <RefreshCw className={loadingLibrary ? "animate-spin" : ""} />
+              <span>Atualizar</span>
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem
               onClick={handleDisconnect}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-medium text-white transition hover:bg-rose-500/20 hover:text-rose-200"
+              className="text-rose-300"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Desconectar
-            </button>
-          </div>
+              <LogOut />
+              <span>Desconectar</span>
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
         )}
       </header>
 
-      {/* Prominent Success Connection Alert */}
+      {/* Connection banner */}
       {connectedBanner && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3.5 text-sm text-emerald-100 shadow-lg shadow-emerald-950/30"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3.5 text-sm text-emerald-100"
         >
           <div className="flex items-start gap-2.5">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
             <div>
-              <p className="font-semibold text-white">Spotify conectado com sucesso!</p>
-              <p className="mt-0.5 text-xs text-emerald-100/90">{connectedBanner}</p>
+              <p className="font-semibold text-white">Spotify conectado</p>
+              <p className="mt-0.5 text-xs text-emerald-100/85">{connectedBanner}</p>
             </div>
           </div>
           <button
@@ -327,35 +330,23 @@ export default function SpotifyPage() {
         </div>
       )}
 
-      {feedback && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
-
       {(errorMsg || sdkState.error) && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-400/35 bg-amber-500/12 px-4 py-3 text-xs text-amber-100"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
           <span>{errorMsg || sdkState.error}</span>
         </div>
       )}
 
-      {/* Loading state */}
       {loadingStatus && (
-        <GlassPanel variant="surface" className="flex items-center gap-3 p-6 text-sm text-[#9CA4B8]">
+        <GlassPanel variant="surface" className="flex items-center gap-3 p-6 text-sm text-[#A1A1AA]">
           <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
           Verificando configuração e sessão Spotify...
         </GlassPanel>
       )}
 
-      {/* Unavailable notice when server credentials are not active */}
       {!loadingStatus && status && !status.configured && (
         <GlassPanel variant="surface" className="p-6">
           <h2 className="font-display text-base font-semibold text-white">
@@ -367,41 +358,46 @@ export default function SpotifyPage() {
         </GlassPanel>
       )}
 
-      {/* Clean Connect CTA when configured */}
+      {/* Connect CTA with subtle emerald glow behind the Liquid Glass button */}
       {!loadingStatus && status?.configured && !status.connected && (
-        <GlassPanel
-          variant="elevated"
-          className="flex flex-col items-start justify-between gap-4 p-6 md:flex-row md:items-center"
+        <div
+          className="relative isolate flex flex-col items-start justify-between gap-5 overflow-hidden rounded-3xl border border-white/[0.09] bg-[#141615] p-7 md:flex-row md:items-center"
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse 60% 80% at 88% 50%, rgba(29,185,84,0.22) 0%, rgba(20,22,21,0) 70%)",
+          }}
         >
           <div>
             <h2 className="font-display text-xl font-semibold text-white">
               Conecte sua conta do Spotify
             </h2>
-            <p className="mt-1 text-xs text-[#A1A1AA]">
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-[#A1A1AA]">
               Importe suas playlists e músicas curtidas. Compatível com todos os planos (Free, Universitário, Duo, Family e Individual).
             </p>
           </div>
-          <a
-            href="/api/spotify/login"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#1DB954] px-6 py-3 text-sm font-semibold text-[#0B0D12] shadow-lg transition hover:brightness-110"
+          <GlassButton
+            asChild
+            size="lg"
+            material="tinted"
+            icon={<Radio />}
+            iconPosition="start"
+            className="bg-[#1DB954] text-[#0B0D12]"
           >
-            <Radio className="h-4 w-4" />
-            Conectar com Spotify
-          </a>
-        </GlassPanel>
+            <a href="/api/spotify/login">Conectar com Spotify</a>
+          </GlassButton>
+        </div>
       )}
 
-      {/* Connected Profile + BOTH Playlists and Liked Songs right on this screen */}
+      {/* Connected Profile + Playlists & Liked Songs */}
       {!loadingStatus && status?.connected && status.profile && (
         <div className="space-y-8">
-          {/* Profile & Connection Status Summary */}
           <GlassPanel variant="surface" className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="flex items-center gap-3.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={resolveSafeMediaUrl(status.profile.imageUrl)}
                 alt={status.profile.displayName}
-                className="h-14 w-14 rounded-full object-cover ring-2 ring-emerald-400/60"
+                className="h-14 w-14 rounded-full object-cover ring-2 ring-emerald-400/50"
               />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -414,7 +410,7 @@ export default function SpotifyPage() {
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-[#A1A1AA]">
-                  Compatível com todos os planos (Free, Universitário, Duo, Family e Individual) ·{" "}
+                  Compatível com todos os planos ·{" "}
                   <span
                     className={
                       sdkState.isReady
@@ -426,36 +422,36 @@ export default function SpotifyPage() {
                       ? "Player integrado pronto"
                       : sdkState.isConnecting
                         ? "Conectando player integrado..."
-                        : "Modo compatível ativo (clique em Play em qualquer música)"}
+                        : "Modo compatível ativo"}
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-4 text-center">
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2">
+            <div className="flex items-center gap-3 text-center">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2">
                 <p className="font-mono text-lg font-bold text-white">
                   {playlists.length}
                 </p>
-                <p className="text-[11px] text-[#9CA4B8]">Playlists</p>
+                <p className="text-[11px] text-[#A1A1AA]">Playlists</p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2">
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2">
                 <p className="font-mono text-lg font-bold text-white">
                   {likedTracks.length}
                 </p>
-                <p className="text-[11px] text-[#9CA4B8]">Curtidas</p>
+                <p className="text-[11px] text-[#A1A1AA]">Curtidas</p>
               </div>
             </div>
           </GlassPanel>
 
           {loadingLibrary && (
-            <GlassPanel variant="subtle" className="flex items-center gap-2.5 p-4 text-xs text-[#9CA4B8]">
+            <GlassPanel variant="subtle" className="flex items-center gap-2.5 p-4 text-xs text-[#A1A1AA]">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
               Carregando músicas curtidas e playlists da sua conta Spotify...
             </GlassPanel>
           )}
 
-          {/* SECTION 1: Suas Playlists no Spotify */}
+          {/* Playlists */}
           {!loadingLibrary && (
             <section className="space-y-4">
               <div className="flex items-center gap-2">
@@ -466,7 +462,7 @@ export default function SpotifyPage() {
               </div>
 
               {playlists.length === 0 ? (
-                <GlassPanel variant="subtle" className="p-6 text-xs text-[#9CA4B8]">
+                <GlassPanel variant="subtle" className="p-6 text-xs text-[#A1A1AA]">
                   Nenhuma playlist encontrada nesta conta do Spotify.
                 </GlassPanel>
               ) : (
@@ -495,7 +491,7 @@ export default function SpotifyPage() {
                             <p className="truncate font-display text-sm font-semibold text-white">
                               {pl.name}
                             </p>
-                            <p className="truncate text-xs text-[#9CA4B8]">
+                            <p className="truncate text-xs text-[#A1A1AA]">
                               {pl.ownerName} · {pl.trackCount} faixas
                             </p>
                           </div>
@@ -510,18 +506,21 @@ export default function SpotifyPage() {
                   <div className="lg:col-span-7">
                     {selectedPlaylist ? (
                       <GlassPanel variant="surface" className="p-5">
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                           <div className="min-w-0">
                             <h3 className="truncate font-display text-lg font-bold text-white">
                               {selectedPlaylist.name}
                             </h3>
-                            <p className="text-xs text-[#9CA4B8]">
+                            <p className="text-xs text-[#A1A1AA]">
                               {selectedTracks.length} faixas carregadas
                             </p>
                           </div>
                           {selectedTracks.length > 0 && (
-                            <button
-                              type="button"
+                            <GlassButton
+                              size="sm"
+                              material="tinted"
+                              icon={<Download />}
+                              iconPosition="start"
                               onClick={() =>
                                 handleImportCollectionToMusify(
                                   selectedPlaylist.name,
@@ -530,20 +529,19 @@ export default function SpotifyPage() {
                                   selectedTracks
                                 )
                               }
-                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] hover:bg-white/90"
+                              className="bg-white text-[#111113]"
                             >
-                              <Download className="h-3.5 w-3.5" />
                               Importar para Biblioteca
-                            </button>
+                            </GlassButton>
                           )}
                         </div>
 
                         {selectedTracks.length === 0 && loadingPlaylistId !== selectedPlaylist.id ? (
-                          <p className="py-6 text-center text-xs text-[#9CA4B8]">
+                          <p className="py-6 text-center text-xs text-[#A1A1AA]">
                             Esta playlist não retornou faixas reproduzíveis.
                           </p>
                         ) : (
-                          <div className="max-h-[360px] divide-y divide-white/8 overflow-y-auto pr-1">
+                          <div className="max-h-[360px] divide-y divide-white/[0.06] overflow-y-auto pr-1">
                             {selectedTracks.map((track) => {
                               const active = currentTrackId === track.id;
                               return (
@@ -578,11 +576,11 @@ export default function SpotifyPage() {
                                     <p className="truncate text-xs font-semibold text-white">
                                       {track.title}
                                     </p>
-                                    <p className="truncate text-[11px] text-[#9CA4B8]">
+                                    <p className="truncate text-[11px] text-[#A1A1AA]">
                                       {track.creator.name} · {track.collection.title}
                                     </p>
                                   </div>
-                                  <span className="font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+                                  <span className="font-mono text-[11px] tabular-nums text-[#A1A1AA]">
                                     {formatDuration(track.durationSeconds)}
                                   </span>
                                 </div>
@@ -592,7 +590,7 @@ export default function SpotifyPage() {
                         )}
                       </GlassPanel>
                     ) : (
-                      <GlassPanel variant="subtle" className="p-8 text-center text-xs text-[#9CA4B8]">
+                      <GlassPanel variant="subtle" className="p-8 text-center text-xs text-[#A1A1AA]">
                         Clique em uma playlist à esquerda para listar, tocar e importar suas músicas.
                       </GlassPanel>
                     )}
@@ -602,7 +600,7 @@ export default function SpotifyPage() {
             </section>
           )}
 
-          {/* SECTION 2: Suas Músicas Curtidas no Spotify */}
+          {/* Liked Songs */}
           {!loadingLibrary && (
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -613,8 +611,11 @@ export default function SpotifyPage() {
                   </h2>
                 </div>
                 {likedTracks.length > 0 && (
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    icon={<Download />}
+                    iconPosition="start"
                     onClick={() =>
                       handleImportCollectionToMusify(
                         "Curtidas do Spotify",
@@ -624,20 +625,19 @@ export default function SpotifyPage() {
                         likedTracks
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] hover:bg-white/90"
+                    className="bg-white text-[#111113]"
                   >
-                    <Download className="h-3.5 w-3.5" />
-                    Importar curtidas para Biblioteca
-                  </button>
+                    Importar curtidas
+                  </GlassButton>
                 )}
               </div>
 
               {likedTracks.length === 0 ? (
-                <GlassPanel variant="subtle" className="p-6 text-xs text-[#9CA4B8]">
+                <GlassPanel variant="subtle" className="p-6 text-xs text-[#A1A1AA]">
                   Nenhuma música curtida retornada pela conta do Spotify.
                 </GlassPanel>
               ) : (
-                <GlassPanel variant="surface" className="divide-y divide-white/8 overflow-hidden">
+                <GlassPanel variant="surface" className="divide-y divide-white/[0.06] overflow-hidden">
                   {likedTracks.map((track) => {
                     const active = currentTrackId === track.id;
                     return (
@@ -672,11 +672,11 @@ export default function SpotifyPage() {
                           <p className="truncate font-display text-sm font-semibold text-white">
                             {track.title}
                           </p>
-                          <p className="truncate text-xs text-[#9CA4B8]">
+                          <p className="truncate text-xs text-[#A1A1AA]">
                             {track.creator.name} · {track.collection.title}
                           </p>
                         </div>
-                        <span className="font-mono text-xs tabular-nums text-[#9CA4B8]">
+                        <span className="font-mono text-xs tabular-nums text-[#A1A1AA]">
                           {formatDuration(track.durationSeconds)}
                         </span>
                       </div>

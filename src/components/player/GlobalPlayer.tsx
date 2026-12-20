@@ -23,7 +23,15 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { IconButton, ScrubSlider } from "@/components/design-system";
+import { ScrubSlider } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassCard,
+} from "@/components/liquid-glass";
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import { FlStudioMiniScope } from "@/components/player/FlStudioMiniScope";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { ensureClientSession, syncProgressToServer } from "@/lib/api/clientSync";
@@ -39,7 +47,7 @@ import type { PlaybackRate } from "@/types/media";
 
 const PLAYBACK_RATES: PlaybackRate[] = [0.75, 1, 1.25, 1.5, 2];
 
-// Shared singleton reference to the active HTMLAudioElement so Phase 3's Web Audio Engine can connect once.
+// Shared singleton reference to the active HTMLAudioElement so Web Audio Engine can connect once.
 let sharedAudioElement: HTMLAudioElement | null = null;
 export function getSharedAudioElement(): HTMLAudioElement | null {
   return sharedAudioElement;
@@ -91,11 +99,10 @@ export function GlobalPlayer() {
   const setSleepTimerOpen = usePlayerStore((s) => s.setSleepTimerOpen);
   const setSleepTimerMinutes = usePlayerStore((s) => s.setSleepTimerMinutes);
 
-  const [sleepTickMs, setSleepTickMs] = useState<number>(() => Date.now());
-  const sleepRemainingSec =
-    sleepTimerEndsAt !== null
-      ? Math.max(0, Math.ceil((sleepTimerEndsAt - sleepTickMs) / 1000))
-      : null;
+  const [sleepRemainingState, setSleepRemainingState] = useState<number | null>(
+    null
+  );
+  const sleepRemainingSec = sleepTimerEndsAt !== null ? sleepRemainingState : null;
 
   const customItems = usePlayerStore((s) => s.customItems);
   const track = useMemo(
@@ -182,7 +189,6 @@ export function GlobalPlayer() {
           if (res.ok) {
             setSpotifyEmbedTrackId(null);
           } else {
-            // Automatic fallback for Spotify Free or browsers without DRM: open embedded Spotify player
             if (rawSpotifyId) {
               setSpotifyEmbedTrackId(rawSpotifyId);
               setMediaError(null);
@@ -314,15 +320,23 @@ export function GlobalPlayer() {
   useEffect(() => {
     if (!sleepTimerEndsAt) return;
 
-    const id = window.setInterval(() => {
-      const now = Date.now();
-      setSleepTickMs(now);
-      if (sleepTimerEndsAt - now <= 0) {
+    const updateRemaining = () => {
+      const remainingMs = sleepTimerEndsAt - Date.now();
+      if (remainingMs <= 0) {
+        setSleepRemainingState(0);
         setIsPlaying(false);
         setSleepTimerMinutes(null);
+      } else {
+        setSleepRemainingState(Math.ceil(remainingMs / 1000));
       }
-    }, 1000);
-    return () => window.clearInterval(id);
+    };
+
+    const immediateId = window.setTimeout(updateRemaining, 0);
+    const intervalId = window.setInterval(updateRemaining, 1000);
+    return () => {
+      window.clearTimeout(immediateId);
+      window.clearInterval(intervalId);
+    };
   }, [sleepTimerEndsAt, setIsPlaying, setSleepTimerMinutes]);
 
   // Global keyboard shortcuts (Space, Arrows, M, L, Q)
@@ -389,7 +403,6 @@ export function GlobalPlayer() {
           if (mediaMode === "video") return;
           const t = e.currentTarget.currentTime;
           setCurrentTime(t);
-          // Throttled auto-save every 10 seconds (local-first + CSRF-protected backend sync)
           const now = Date.now();
           if (now - lastSavedRef.current > 10000 && t > 1) {
             lastSavedRef.current = now;
@@ -414,18 +427,18 @@ export function GlobalPlayer() {
         }}
       />
 
-      {/* Desktop Full-Width Docked Player (Apple Music / SoundCloud restraint) */}
+      {/* Desktop Floating Dock Player */}
       <footer
         aria-label="Player global de mídia"
-        className="dock-bar fixed inset-x-0 bottom-0 z-40 hidden h-[76px] px-5 lg:block"
+        className="float-dock fixed inset-x-4 bottom-3 z-40 hidden h-[82px] rounded-2xl px-4 lg:block"
       >
-        <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-6">
-          {/* Left: Track identity (clicking opens Apple Music Full-Screen Now Playing) */}
-          <div className="flex min-w-0 flex-1 basis-[28%] items-center gap-3">
+        <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-5">
+          {/* Left: Track identity + glass favorite */}
+          <div className="flex min-w-0 flex-1 basis-[26%] items-center gap-3">
             <button
               type="button"
               onClick={() => openNowPlaying()}
-              className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#1C1C20] ring-1 ring-white/10"
+              className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#1C1C20] ring-1 ring-white/10"
               title="Abrir música em tela cheia"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -453,91 +466,102 @@ export function GlobalPlayer() {
                 </p>
               )}
             </button>
-            <IconButton
-              label={isLiked ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-              active={isLiked}
+            <GlassButton
               size="sm"
+              material="clear"
+              tint={0.35}
+              aria-label={isLiked ? "Remover dos favoritos" : "Adicionar aos favoritos"}
               onClick={() => toggleLike(track.id)}
+              className="w-8 !px-0"
             >
-              <Heart className={isLiked ? "h-4 w-4 fill-[#FA2D48] text-[#FA2D48]" : "h-4 w-4"} />
-            </IconButton>
+              <Heart className={isLiked ? "fill-[#FA2D48] text-[#FA2D48]" : ""} />
+            </GlassButton>
           </div>
 
-          {/* Center: Transport + Scrubber */}
-          <div className="flex flex-1 basis-[44%] flex-col items-center gap-1">
-            <div className="flex items-center gap-2">
-              <IconButton
-                label="Ordem aleatória"
-                active={isShuffled}
+          {/* Center: Liquid Glass Transport + Scrubber */}
+          <div className="flex flex-1 basis-[40%] flex-col items-center gap-1.5">
+            <div className="flex items-center gap-2.5">
+              <GlassButtonGroup
                 size="sm"
-                onClick={toggleShuffle}
+                material="clear"
+                tint={0.35}
+                aria-label="Controles anteriores"
               >
-                <Shuffle className="h-4 w-4" />
-              </IconButton>
-
-              <IconButton label="Anterior" size="sm" onClick={prevTrack}>
-                <SkipBack className="h-4 w-4 fill-current" />
-              </IconButton>
-
-              {isSpokenFormat && (
-                <IconButton
-                  label="Retroceder 15 segundos"
-                  size="sm"
-                  onClick={() => seekRelative(-15)}
+                <GlassButtonGroupItem
+                  aria-label="Ordem aleatória"
+                  title="Ordem aleatória"
+                  onClick={toggleShuffle}
+                  className={isShuffled ? "text-[#FA2D48]" : ""}
                 >
-                  <span className="flex items-center gap-0.5 text-[10px] font-mono">
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    15
-                  </span>
-                </IconButton>
-              )}
+                  <Shuffle />
+                </GlassButtonGroupItem>
+                <GlassButtonGroupItem
+                  aria-label="Anterior"
+                  title="Anterior"
+                  onClick={prevTrack}
+                >
+                  <SkipBack className="fill-current" />
+                </GlassButtonGroupItem>
+                {isSpokenFormat && (
+                  <GlassButtonGroupItem
+                    aria-label="Retroceder 15 segundos"
+                    title="Retroceder 15s"
+                    onClick={() => seekRelative(-15)}
+                  >
+                    <RotateCcw />
+                  </GlassButtonGroupItem>
+                )}
+              </GlassButtonGroup>
 
-              <IconButton
-                label={isPlaying ? "Pausar (Espaço)" : "Reproduzir (Espaço)"}
-                variant="accent"
-                size="md"
+              <GlassButton
+                size="sm"
+                material="tinted"
+                aria-label={isPlaying ? "Pausar (Espaço)" : "Reproduzir (Espaço)"}
                 onClick={togglePlay}
+                className="w-10 !px-0 bg-[#FA2D48] text-white"
               >
                 {isPlaying ? (
-                  <Pause className="h-5 w-5 fill-current" />
+                  <Pause className="fill-current" />
                 ) : (
-                  <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+                  <Play className="translate-x-0.5 fill-current" />
                 )}
-              </IconButton>
+              </GlassButton>
 
-              {isSpokenFormat && (
-                <IconButton
-                  label="Avançar 30 segundos"
-                  size="sm"
-                  onClick={() => seekRelative(30)}
-                >
-                  <span className="flex items-center gap-0.5 text-[10px] font-mono">
-                    30
-                    <RotateCw className="h-3.5 w-3.5" />
-                  </span>
-                </IconButton>
-              )}
-
-              <IconButton label="Próxima" size="sm" onClick={nextTrack}>
-                <SkipForward className="h-4 w-4 fill-current" />
-              </IconButton>
-
-              <IconButton
-                label={`Repetir: ${repeatMode}`}
-                active={repeatMode !== "off"}
+              <GlassButtonGroup
                 size="sm"
-                onClick={cycleRepeat}
+                material="clear"
+                tint={0.35}
+                aria-label="Controles seguintes"
               >
-                {repeatMode === "one" ? (
-                  <Repeat1 className="h-4 w-4" />
-                ) : (
-                  <Repeat className="h-4 w-4" />
+                {isSpokenFormat && (
+                  <GlassButtonGroupItem
+                    aria-label="Avançar 30 segundos"
+                    title="Avançar 30s"
+                    onClick={() => seekRelative(30)}
+                  >
+                    <RotateCw />
+                  </GlassButtonGroupItem>
                 )}
-              </IconButton>
+                <GlassButtonGroupItem
+                  aria-label="Próxima"
+                  title="Próxima"
+                  onClick={nextTrack}
+                >
+                  <SkipForward className="fill-current" />
+                </GlassButtonGroupItem>
+                <GlassButtonGroupItem
+                  aria-label={`Repetir: ${repeatMode}`}
+                  title={`Repetir: ${repeatMode}`}
+                  onClick={cycleRepeat}
+                  className={repeatMode !== "off" ? "text-[#FA2D48]" : ""}
+                >
+                  {repeatMode === "one" ? <Repeat1 /> : <Repeat />}
+                </GlassButtonGroupItem>
+              </GlassButtonGroup>
             </div>
 
             <div className="flex w-full max-w-xl items-center gap-2.5">
-              <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+              <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#A1A1AA]">
                 {formatDuration(currentTime)}
               </span>
               <ScrubSlider
@@ -548,154 +572,152 @@ export function GlobalPlayer() {
                 step={5}
                 onChange={requestSeek}
               />
-              <span className="w-10 font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+              <span className="w-10 font-mono text-[11px] tabular-nums text-[#A1A1AA]">
                 {formatDuration(duration)}
               </span>
             </div>
           </div>
 
-          {/* Right: Video switch, Speed, Sleep Timer, Context panels & Volume */}
-          <div className="flex flex-1 basis-[28%] items-center justify-end gap-1.5">
-            {/* Live FL Studio Toolbar Mini-Scope (always visible while playing) */}
-            <div className="flex items-center gap-1">
-              <FlStudioMiniScope width={96} height={34} />
-              <IconButton
-                label="Abrir Visualizador FL Studio em tela cheia"
-                size="sm"
-                onClick={() => openNowPlaying("visualizer")}
-              >
-                <Activity className="h-4 w-4 text-[#9EFF3D]" />
-              </IconButton>
+          {/* Right: Live Mini-Scope, Liquid Glass Utility Group & Volume Lens */}
+          <div className="flex flex-1 basis-[34%] items-center justify-end gap-2.5">
+            <div className="hidden xl:block">
+              <FlStudioMiniScope width={88} height={32} />
             </div>
 
-            {/* Switch to Video Clip button */}
-            <button
-              type="button"
-              disabled={!hasVideo}
-              onClick={toggleMediaMode}
-              title={
-                hasVideo
-                  ? mediaMode === "video"
-                    ? "Voltar para Áudio"
-                    : "Alternar para Videoclipe"
-                  : "Esta faixa não possui videoclipe"
-              }
-              className={[
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-all",
-                !hasVideo
-                  ? "cursor-not-allowed border-white/5 bg-white/[0.02] text-[#697288] opacity-45"
-                  : mediaMode === "video"
-                    ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-200"
-                    : "border-white/12 bg-white/[0.06] text-white hover:border-white/25 hover:bg-white/12",
-              ].join(" ")}
-            >
-              <Film className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">
-                {mediaMode === "video" ? "Áudio" : "Vídeo"}
-              </span>
-            </button>
-
-            {/* Playback speed */}
-            <button
-              type="button"
-              onClick={cyclePlaybackRate}
-              title="Velocidade de reprodução"
-              className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-xs tabular-nums text-[#F4F6FB] transition hover:border-white/25 hover:bg-white/10"
-            >
-              {playbackRate}x
-            </button>
-
-            {/* Sleep timer */}
-            <button
-              type="button"
-              onClick={() => setSleepTimerOpen(true)}
-              title="Temporizador de sono (Sleep Timer)"
-              className={[
-                "inline-flex items-center gap-1 rounded-full border px-2 py-1.5 text-xs transition",
-                sleepRemainingSec !== null || sleepAtTrackEnd
-                  ? "border-amber-300/35 bg-amber-400/15 text-amber-200"
-                  : "border-transparent text-[#9CA4B8] hover:bg-white/8 hover:text-white",
-              ].join(" ")}
-            >
-              <Moon className="h-3.5 w-3.5" />
-              {sleepRemainingSec !== null && (
-                <span className="font-mono text-[11px] tabular-nums">
-                  {formatDuration(sleepRemainingSec)}
-                </span>
-              )}
-              {sleepAtTrackEnd && (
-                <span className="text-[10px]">Fim</span>
-              )}
-            </button>
-
-            {/* Lyrics */}
-            <IconButton
-              label="Letras sincronizadas (L)"
-              active={contextPanel === "lyrics"}
+            <GlassButtonGroup
               size="sm"
-              onClick={() => toggleContextPanel("lyrics")}
+              material="clear"
+              tint={0.35}
+              aria-label="Opções do player"
             >
-              <Mic2 className="h-4 w-4" />
-            </IconButton>
-
-            {/* Chapters / Bookmarks */}
-            <IconButton
-              label="Capítulos e marcadores"
-              active={contextPanel === "chapters"}
-              size="sm"
-              onClick={() => toggleContextPanel("chapters")}
-            >
-              <Bookmark className="h-4 w-4" />
-            </IconButton>
-
-            {/* Queue */}
-            <IconButton
-              label="Fila de reprodução (Q)"
-              active={contextPanel === "queue"}
-              size="sm"
-              onClick={() => toggleContextPanel("queue")}
-            >
-              <ListMusic className="h-4 w-4" />
-            </IconButton>
-
-            {/* Volume */}
-            <div className="ml-1 flex items-center gap-1.5">
-              <IconButton
-                label={isMuted ? "Ativar som (M)" : "Silenciar (M)"}
-                size="sm"
-                onClick={toggleMute}
+              <GlassButtonGroupItem
+                aria-label="Abrir Visualizador em tela cheia"
+                title="Visualizador"
+                onClick={() => openNowPlaying("visualizer")}
+                className="px-2 text-[#9EFF3D]"
               >
-                {isMuted || volume === 0 ? (
-                  <VolumeX className="h-4 w-4" />
-                ) : (
-                  <Volume2 className="h-4 w-4" />
+                <Activity />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label={
+                  hasVideo
+                    ? mediaMode === "video"
+                      ? "Voltar para Áudio"
+                      : "Alternar para Videoclipe"
+                    : "Sem videoclipe disponível"
+                }
+                title={
+                  hasVideo
+                    ? mediaMode === "video"
+                      ? "Voltar para Áudio"
+                      : "Videoclipe"
+                    : "Sem videoclipe"
+                }
+                disabled={!hasVideo}
+                onClick={toggleMediaMode}
+                className={
+                  mediaMode === "video" ? "px-2 text-emerald-300" : "px-2"
+                }
+              >
+                <Film />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label={`Velocidade de reprodução ${playbackRate}x`}
+                title="Velocidade de reprodução"
+                onClick={cyclePlaybackRate}
+                className="px-2 font-mono text-[11px] tabular-nums"
+              >
+                {playbackRate}x
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label="Temporizador de sono"
+                title="Sleep Timer"
+                onClick={() => setSleepTimerOpen(true)}
+                className={
+                  sleepRemainingSec !== null || sleepAtTrackEnd
+                    ? "px-2 text-amber-300"
+                    : "px-2"
+                }
+              >
+                <Moon />
+                {sleepRemainingSec !== null && (
+                  <span className="font-mono text-[10px] tabular-nums">
+                    {formatDuration(sleepRemainingSec)}
+                  </span>
                 )}
-              </IconButton>
-              <div className="w-20">
-                <ScrubSlider
-                  ariaLabel="Volume"
-                  value={isMuted ? 0 : volume * 100}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem
+                aria-label="Letras sincronizadas (L)"
+                title="Letras (L)"
+                onClick={() => toggleContextPanel("lyrics")}
+                className={contextPanel === "lyrics" ? "px-2 text-[#FA2D48]" : "px-2"}
+              >
+                <Mic2 />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label="Capítulos e marcadores"
+                title="Capítulos"
+                onClick={() => toggleContextPanel("chapters")}
+                className={contextPanel === "chapters" ? "px-2 text-[#FA2D48]" : "px-2"}
+              >
+                <Bookmark />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label="Fila de reprodução (Q)"
+                title="Fila (Q)"
+                onClick={() => toggleContextPanel("queue")}
+                className={contextPanel === "queue" ? "px-2 text-[#FA2D48]" : "px-2"}
+              >
+                <ListMusic />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem
+                aria-label="Expandir player em tela cheia"
+                title="Tela cheia"
+                onClick={() => openNowPlaying()}
+                className="px-2"
+              >
+                <Maximize2 />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+
+            {/* Volume with real Liquid Glass RangeSlider */}
+            <div className="flex items-center gap-2">
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.35}
+                aria-label={isMuted ? "Ativar som (M)" : "Silenciar (M)"}
+                onClick={toggleMute}
+                className="w-8 !px-0"
+              >
+                {isMuted || volume === 0 ? <VolumeX /> : <Volume2 />}
+              </GlassButton>
+              <div className="w-24 min-w-[96px] shrink-0">
+                <RangeSlider
+                  label=""
+                  showValue={false}
+                  size="sm"
+                  color="#FA2D48"
+                  lensScale={0.72}
+                  value={isMuted ? 0 : Math.round(volume * 100)}
+                  min={0}
                   max={100}
-                  step={5}
+                  step={1}
                   onChange={(v) => setVolume(v / 100)}
                 />
               </div>
             </div>
-
-            <IconButton
-              label="Expandir player em tela cheia"
-              size="sm"
-              onClick={() => openNowPlaying()}
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </IconButton>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Compact Mini-Player (above MobileNav) */}
-      <div className="fixed inset-x-3 bottom-[66px] z-40 lg:hidden">
-        <div
+      {/* Mobile Floating Liquid Glass Mini-Player (above MobileNav) */}
+      <div className="fixed inset-x-3 bottom-[76px] z-40 lg:hidden">
+        <GlassCard
+          tint={0.72}
+          blur={8}
           role="button"
           tabIndex={0}
           onClick={() => openNowPlaying()}
@@ -705,47 +727,51 @@ export function GlobalPlayer() {
               openNowPlaying();
             }
           }}
-          className="glass-elevated relative flex items-center justify-between gap-3 overflow-hidden rounded-xl px-3 py-2"
+          className="relative flex cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2"
         >
           <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={coverSrc}
               alt={track.title}
-              className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-white/10"
+              className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
             />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-semibold text-white">
                 {track.title}
               </p>
-              <p className="truncate text-xs text-[#A1A1AA]">{track.creator.name}</p>
+              <p className="truncate text-xs text-white/65">{track.creator.name}</p>
             </div>
           </div>
 
           <div
-            className="flex shrink-0 items-center gap-1.5"
+            className="flex shrink-0 items-center gap-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <FlStudioMiniScope width={64} height={28} />
-            <IconButton
-              label={isPlaying ? "Pausar" : "Reproduzir"}
-              variant="accent"
+            <FlStudioMiniScope width={56} height={26} />
+            <GlassButton
               size="sm"
+              material="tinted"
+              aria-label={isPlaying ? "Pausar" : "Reproduzir"}
               onClick={togglePlay}
+              className="w-8 !px-0 bg-[#FA2D48] text-white"
             >
               {isPlaying ? (
-                <Pause className="h-4 w-4 fill-current" />
+                <Pause className="fill-current" />
               ) : (
-                <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                <Play className="translate-x-0.5 fill-current" />
               )}
-            </IconButton>
-            <IconButton
-              label="Expandir player"
+            </GlassButton>
+            <GlassButton
               size="sm"
+              material="clear"
+              tint={0.3}
+              aria-label="Expandir player"
               onClick={() => openNowPlaying()}
+              className="w-8 !px-0"
             >
-              <ChevronUp className="h-4 w-4" />
-            </IconButton>
+              <ChevronUp />
+            </GlassButton>
           </div>
 
           {/* Thin progress indicator */}
@@ -755,7 +781,7 @@ export function GlobalPlayer() {
               style={{ width: `${progressPct}%` }}
             />
           </div>
-        </div>
+        </GlassCard>
       </div>
     </>
   );

@@ -3,6 +3,13 @@
 import { useMemo, useState } from "react";
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import { FormatBadge, GlassPanel } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassTabs,
+} from "@/components/liquid-glass";
 import { COLLECTIONS, getMediaByType } from "@/data/catalog";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -39,7 +46,7 @@ export default function PodcastsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <FormatBadge type="podcast_episode" />
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
@@ -50,41 +57,43 @@ export default function PodcastsPage() {
           </p>
         </div>
 
-        {/* Speed + Quick Jump bar */}
-        <GlassPanel variant="surface" className="flex flex-wrap items-center gap-2 px-3.5 py-2">
-          <span className="text-xs text-[#9CA4B8]">Velocidade:</span>
-          {SPEEDS.map((rate) => (
-            <button
-              key={rate}
-              type="button"
-              onClick={() => setPlaybackRate(rate)}
-              className={[
-                "rounded-full px-2.5 py-1 font-mono text-xs transition",
-                playbackRate === rate
-                  ? "bg-white text-[#0B0D12] font-semibold"
-                  : "bg-white/[0.05] text-[#9CA4B8] hover:text-white",
-              ].join(" ")}
-            >
-              {rate}x
-            </button>
-          ))}
-          <div className="ml-1 flex items-center gap-1 border-l border-white/10 pl-2">
-            <button
-              type="button"
+        {/* Liquid Glass Speed Tabs + Jump Group */}
+        <div className="flex flex-wrap items-center gap-3">
+          <GlassTabs
+            aria-label="Velocidade de reprodução"
+            size="sm"
+            value={String(playbackRate)}
+            onValueChange={(next) => setPlaybackRate(Number(next) as PlaybackRate)}
+            highlightClassName="bg-[#2a2a33]"
+            options={SPEEDS.map((rate) => ({
+              value: String(rate),
+              label: `${rate}x`,
+            }))}
+          />
+
+          <GlassButtonGroup
+            size="sm"
+            material="clear"
+            tint={0.45}
+            aria-label="Pular tempo"
+          >
+            <GlassButtonGroupItem
+              reveal="-15s"
+              aria-label="Retroceder 15 segundos"
               onClick={() => seekRelative(-15)}
-              className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 font-mono text-xs text-white hover:bg-white/15"
             >
-              <RotateCcw className="h-3 w-3" /> 15s
-            </button>
-            <button
-              type="button"
+              <RotateCcw />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem
+              reveal="+30s"
+              aria-label="Avançar 30 segundos"
               onClick={() => seekRelative(30)}
-              className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 font-mono text-xs text-white hover:bg-white/15"
             >
-              +30s <RotateCw className="h-3 w-3" />
-            </button>
-          </div>
-        </GlassPanel>
+              <RotateCw />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </div>
       </header>
 
       {/* Programs selector */}
@@ -99,7 +108,7 @@ export default function PodcastsPage() {
               onClick={() => setSelectedShowId(active ? null : show.id)}
               className={[
                 "flex items-center gap-4 p-4",
-                active ? "ring-1 ring-[var(--ambient-primary)]" : "",
+                active ? "ring-1 ring-[#FA2D48]/60" : "",
               ].join(" ")}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -109,13 +118,13 @@ export default function PodcastsPage() {
                 className="h-20 w-20 shrink-0 rounded-2xl object-cover"
               />
               <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-[#9CA4B8]">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#A1A1AA]">
                   {show.genre}
                 </p>
                 <h2 className="truncate font-display text-lg font-semibold text-white">
                   {show.title}
                 </h2>
-                <p className="mt-1 line-clamp-2 text-xs text-[#9CA4B8]">
+                <p className="mt-1 line-clamp-2 text-xs text-[#A1A1AA]">
                   {show.description}
                 </p>
               </div>
@@ -148,35 +157,41 @@ export default function PodcastsPage() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs text-[#9CA4B8]">
+                        <p className="text-xs text-[#A1A1AA]">
                           {ep.collection.title} · {ep.creator.name}
                         </p>
                         <h3 className="font-display text-base font-semibold text-white">
                           {ep.title}
                         </h3>
                       </div>
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
+                        icon={
+                          active && isPlaying ? (
+                            <Pause className="fill-current" />
+                          ) : (
+                            <Play className="fill-current" />
+                          )
+                        }
+                        iconPosition="start"
                         onClick={() =>
                           active ? togglePlay() : playTrack(ep.id, { queueIds })
                         }
-                        className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] transition hover:bg-white/90"
+                        className={
+                          active
+                            ? "bg-[#FA2D48] text-white"
+                            : "bg-white text-[#111113]"
+                        }
                       >
-                        {active && isPlaying ? (
-                          <>
-                            <Pause className="h-3.5 w-3.5 fill-current" /> Pausar
-                          </>
-                        ) : (
-                          <>
-                            <Play className="h-3.5 w-3.5 fill-current" />
-                            {savedPos > 0
-                              ? `Retomar (${formatDuration(savedPos)})`
-                              : "Ouvir episódio"}
-                          </>
-                        )}
-                      </button>
+                        {active && isPlaying
+                          ? "Pausar"
+                          : savedPos > 0
+                            ? `Retomar (${formatDuration(savedPos)})`
+                            : "Ouvir episódio"}
+                      </GlassButton>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#9CA4B8]">
+                    <p className="text-xs leading-relaxed text-[#A1A1AA]">
                       {ep.description}
                     </p>
 
@@ -184,7 +199,7 @@ export default function PodcastsPage() {
                     {ep.chapters.length > 0 && (
                       <div className="pt-2">
                         <div className="mb-2 flex items-center justify-between">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#697288]">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
                             Capítulos clicáveis
                           </span>
                           <button
@@ -193,7 +208,7 @@ export default function PodcastsPage() {
                               playTrack(ep.id, { queueIds });
                               setContextPanel("chapters");
                             }}
-                            className="text-[11px] text-[var(--ambient-primary)] hover:underline"
+                            className="text-[11px] font-medium text-[#FA2D48] hover:underline"
                           >
                             Abrir no painel lateral
                           </button>
@@ -218,12 +233,12 @@ export default function PodcastsPage() {
                                 className={[
                                   "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition",
                                   isActiveChapter
-                                    ? "border-[var(--ambient-primary)] bg-white/12 text-white"
-                                    : "border-white/8 bg-white/[0.03] text-[#9CA4B8] hover:border-white/20 hover:text-white",
+                                    ? "border-[#FA2D48]/50 bg-white/[0.1] text-white"
+                                    : "border-white/[0.07] bg-white/[0.025] text-[#A1A1AA] hover:border-white/15 hover:text-white",
                                 ].join(" ")}
                               >
                                 <span className="truncate">{ch.title}</span>
-                                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ambient-primary)]">
+                                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#FA2D48]">
                                   {formatDuration(ch.startSeconds)}
                                 </span>
                               </button>

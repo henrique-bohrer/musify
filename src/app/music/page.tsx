@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Film, Heart, ListPlus, Mic2, Pause, Play, Plus, Upload } from "lucide-react";
 import { FormatBadge, GlassPanel, MediaCard } from "@/components/design-system";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { COLLECTIONS, CREATORS, getMediaByType } from "@/data/catalog";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
@@ -30,7 +32,6 @@ export default function MusicPage() {
 
   const [selectedGenre, setSelectedGenre] = useState("Todos");
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   const currentTrackId = usePlayerStore((s) => s.currentTrackId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -51,11 +52,6 @@ export default function MusicPage() {
     });
   }, [allMusic, selectedGenre, selectedAlbumId]);
 
-  const notify = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
-  };
-
   return (
     <div className="space-y-8">
       <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 md:flex-row md:items-end md:justify-between">
@@ -69,44 +65,34 @@ export default function MusicPage() {
           </p>
         </div>
 
-        {/* Genre Pills + Import shortcut */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/import"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/15 px-3.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-400/25"
+        <div className="flex flex-wrap items-center gap-3">
+          <GlassButton
+            asChild
+            size="md"
+            material="tinted"
+            icon={<Upload />}
+            iconPosition="start"
+            className="bg-[#FA2D48] text-white"
           >
-            <Upload className="h-3.5 w-3.5" />
-            Importar MP3/MP4
-          </Link>
-          {genres.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              onClick={() => {
-                setSelectedGenre(genre);
-                setSelectedAlbumId(null);
-              }}
-              className={[
-                "rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
-                selectedGenre === genre && !selectedAlbumId
-                  ? "border-white/30 bg-white text-[#0B0D12]"
-                  : "border-white/12 bg-white/[0.04] text-[#9CA4B8] hover:border-white/25 hover:text-white",
-              ].join(" ")}
-            >
-              {genre}
-            </button>
-          ))}
+            <Link href="/import">Importar mídia</Link>
+          </GlassButton>
         </div>
       </header>
 
-      {toast && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-400/25 bg-emerald-400/12 px-4 py-2 text-xs text-emerald-200"
-        >
-          {toast}
-        </div>
-      )}
+      {/* Genre Segmented Filter with travelling Liquid Glass Lens */}
+      <div className="no-scrollbar overflow-x-auto pb-1">
+        <GlassTabs
+          aria-label="Filtrar por gênero"
+          size="sm"
+          value={selectedAlbumId ? null : selectedGenre}
+          onValueChange={(next) => {
+            setSelectedGenre(next);
+            setSelectedAlbumId(null);
+          }}
+          highlightClassName="bg-[#2a2a33]"
+          options={genres.map((genre) => ({ value: genre, label: genre }))}
+        />
+      </div>
 
       {/* Albums Row */}
       <section className="space-y-3">
@@ -116,7 +102,7 @@ export default function MusicPage() {
             <button
               type="button"
               onClick={() => setSelectedAlbumId(null)}
-              className="text-xs text-[var(--ambient-primary)] hover:underline"
+              className="text-xs font-medium text-[#FA2D48] hover:underline"
             >
               Limpar filtro de álbum
             </button>
@@ -131,12 +117,10 @@ export default function MusicPage() {
                 key={album.id}
                 variant={active ? "elevated" : "surface"}
                 interactive
-                onClick={() =>
-                  setSelectedAlbumId(active ? null : album.id)
-                }
+                onClick={() => setSelectedAlbumId(active ? null : album.id)}
                 className={[
                   "flex items-center gap-4 p-4",
-                  active ? "ring-1 ring-[var(--ambient-primary)]" : "",
+                  active ? "ring-1 ring-[#FA2D48]/60" : "",
                 ].join(" ")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -146,16 +130,16 @@ export default function MusicPage() {
                   className="h-20 w-20 shrink-0 rounded-xl object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#9CA4B8]">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
                     {album.genre}
                   </span>
                   <h3 className="truncate font-display text-base font-semibold text-white">
                     {album.title}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-[#9CA4B8]">
+                  <p className="mt-1 line-clamp-2 text-xs text-[#A1A1AA]">
                     {album.description}
                   </p>
-                  <p className="mt-1.5 font-mono text-[11px] text-[#697288]">
+                  <p className="mt-1.5 font-mono text-[11px] text-[#71717A]">
                     {tracks.length} faixas
                   </p>
                 </div>
@@ -179,13 +163,13 @@ export default function MusicPage() {
               <img
                 src={resolveSafeMediaUrl(artist.imageUrl)}
                 alt={artist.name}
-                className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-white/15"
               />
               <div className="min-w-0">
                 <p className="truncate font-display text-sm font-semibold text-white">
                   {artist.name}
                 </p>
-                <p className="line-clamp-1 text-xs text-[#9CA4B8]">{artist.bio}</p>
+                <p className="line-clamp-1 text-xs text-[#A1A1AA]">{artist.bio}</p>
               </div>
             </GlassPanel>
           ))}
@@ -194,10 +178,30 @@ export default function MusicPage() {
 
       {/* Interactive Tracklist */}
       <section className="space-y-3">
-        <h2 className="font-display text-lg font-semibold text-white">
-          Faixas ({filteredMusic.length})
-        </h2>
-        <GlassPanel variant="surface" className="divide-y divide-white/8 overflow-hidden">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-semibold text-white">
+            Faixas ({filteredMusic.length})
+          </h2>
+          {filteredMusic.length > 0 && (
+            <GlassButton
+              size="sm"
+              material="tinted"
+              icon={<Play className="fill-current" />}
+              iconPosition="start"
+              onClick={() => {
+                const first = filteredMusic[0];
+                if (first) {
+                  playTrack(first.id, { queueIds: filteredMusic.map((m) => m.id) });
+                }
+              }}
+              className="bg-white text-[#111113]"
+            >
+              Tocar tudo
+            </GlassButton>
+          )}
+        </div>
+
+        <GlassPanel variant="surface" className="divide-y divide-white/[0.06] overflow-hidden">
           {filteredMusic.map((track, idx) => {
             const active = currentTrackId === track.id;
             const liked = likedIds.includes(track.id);
@@ -213,8 +217,8 @@ export default function MusicPage() {
                   openNowPlaying();
                 }}
                 className={[
-                  "flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-white/[0.05]",
-                  active ? "bg-white/[0.08]" : "",
+                  "group flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]",
+                  active ? "bg-white/[0.07]" : "",
                 ].join(" ")}
               >
                 <button
@@ -228,7 +232,12 @@ export default function MusicPage() {
                       playTrack(track.id, { queueIds });
                     }
                   }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white hover:text-[#0B0D12]"
+                  className={[
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition",
+                    active
+                      ? "bg-[#FA2D48] text-white"
+                      : "bg-white/[0.08] text-white hover:bg-white hover:text-[#111113]",
+                  ].join(" ")}
                 >
                   {active && isPlaying ? (
                     <Pause className="h-4 w-4 fill-current" />
@@ -246,25 +255,25 @@ export default function MusicPage() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-[#697288]">
+                    <span className="font-mono text-[11px] text-[#71717A]">
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <p
                       className={[
                         "truncate font-display text-sm font-semibold",
-                        active ? "text-[var(--ambient-primary)]" : "text-white",
+                        active ? "text-[#FA2D48]" : "text-white",
                       ].join(" ")}
                     >
                       {track.title}
                     </p>
                     {track.videoUrl && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-[#D4D4D8]">
                         <Film className="h-2.5 w-2.5" />
                         Clipe
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs text-[#9CA4B8]">
+                  <p className="truncate text-xs text-[#A1A1AA]">
                     {track.creator.name} · {track.collection.title}
                   </p>
                 </div>
@@ -276,34 +285,36 @@ export default function MusicPage() {
                   <button
                     type="button"
                     title="Tocar a seguir na fila"
+                    aria-label={`Tocar ${track.title} a seguir`}
                     onClick={() => {
                       addToQueueNext(track.id);
-                      notify(`"${track.title}" adicionada a seguir na fila.`);
+                      toast.success(`"${track.title}" adicionada a seguir na fila`);
                     }}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-[#9CA4B8] transition hover:border-white/25 hover:text-white"
+                    className="rounded-lg p-1.5 text-[#A1A1AA] transition hover:bg-white/10 hover:text-white"
                   >
-                    <ListPlus className="h-3.5 w-3.5" />
-                    A seguir
+                    <ListPlus className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     title="Adicionar ao final da fila"
+                    aria-label={`Adicionar ${track.title} ao fim da fila`}
                     onClick={() => {
                       addToQueueEnd(track.id);
-                      notify(`"${track.title}" adicionada ao final da fila.`);
+                      toast.success(`"${track.title}" adicionada ao final da fila`);
                     }}
-                    className="rounded-full p-1.5 text-[#9CA4B8] hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-[#A1A1AA] transition hover:bg-white/10 hover:text-white"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     title="Ver letras"
+                    aria-label={`Ver letras de ${track.title}`}
                     onClick={() => {
                       playTrack(track.id, { queueIds });
                       setContextPanel("lyrics");
                     }}
-                    className="rounded-full p-1.5 text-[#9CA4B8] hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1.5 text-[#A1A1AA] transition hover:bg-white/10 hover:text-white"
                   >
                     <Mic2 className="h-4 w-4" />
                   </button>
@@ -317,16 +328,16 @@ export default function MusicPage() {
                     toggleLike(track.id);
                   }}
                   className={[
-                    "rounded-full p-1.5 transition",
+                    "rounded-lg p-1.5 transition",
                     liked
-                      ? "text-[var(--ambient-primary)]"
-                      : "text-[#9CA4B8] hover:text-white",
+                      ? "text-[#FA2D48]"
+                      : "text-[#A1A1AA] hover:text-white",
                   ].join(" ")}
                 >
                   <Heart className={liked ? "h-4 w-4 fill-current" : "h-4 w-4"} />
                 </button>
 
-                <span className="w-11 text-right font-mono text-xs tabular-nums text-[#9CA4B8]">
+                <span className="w-11 text-right font-mono text-xs tabular-nums text-[#A1A1AA]">
                   {formatDuration(track.durationSeconds)}
                 </span>
               </div>

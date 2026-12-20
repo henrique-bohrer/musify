@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { Bookmark, BookmarkPlus, Moon, Pause, Play, Trash2 } from "lucide-react";
 import { FormatBadge, GlassPanel } from "@/components/design-system";
+import { GlassButton } from "@/components/liquid-glass";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { COLLECTIONS, getMediaByType } from "@/data/catalog";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -39,14 +42,17 @@ export default function AudiobooksPage() {
             Continue de onde parou, salve marcadores e ative o temporizador de sono.
           </p>
         </div>
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          material="clear"
+          tint={0.45}
+          icon={<Moon className="text-amber-300" />}
+          iconPosition="start"
           onClick={() => setSleepTimerOpen(true)}
-          className="inline-flex items-center gap-2 self-start rounded-full border border-amber-300/30 bg-amber-400/12 px-4 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-400/20"
+          className="self-start md:self-auto"
         >
-          <Moon className="h-4 w-4" />
-          Configurar Sleep Timer
-        </button>
+          Sleep Timer
+        </GlassButton>
       </header>
 
       <div className="space-y-6">
@@ -65,13 +71,13 @@ export default function AudiobooksPage() {
                 />
                 <div className="min-w-0 flex-1 space-y-4">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#9CA4B8]">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
                       {book.genre} · {bookChapters.length} capítulos
                     </p>
                     <h2 className="mt-1 font-display text-2xl font-bold text-white">
                       {book.title}
                     </h2>
-                    <p className="mt-1 text-sm text-[#9CA4B8]">{book.description}</p>
+                    <p className="mt-1 text-sm text-[#A1A1AA]">{book.description}</p>
                   </div>
 
                   {/* Chapters list */}
@@ -93,19 +99,28 @@ export default function AudiobooksPage() {
                       return (
                         <div
                           key={chapter.id}
-                          className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                          className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <h3 className="font-display text-sm font-semibold text-white">
                                 {chapter.title}
                               </h3>
-                              <p className="mt-0.5 text-xs text-[#9CA4B8]">
+                              <p className="mt-0.5 text-xs text-[#A1A1AA]">
                                 {chapter.description}
                               </p>
                             </div>
-                            <button
-                              type="button"
+                            <GlassButton
+                              size="sm"
+                              material="tinted"
+                              icon={
+                                active && isPlaying ? (
+                                  <Pause className="fill-current" />
+                                ) : (
+                                  <Play className="fill-current" />
+                                )
+                              }
+                              iconPosition="start"
                               onClick={() =>
                                 active
                                   ? togglePlay()
@@ -113,21 +128,18 @@ export default function AudiobooksPage() {
                                       queueIds: bookChapterIds,
                                     })
                               }
-                              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] transition hover:bg-white/90"
+                              className={
+                                active
+                                  ? "bg-[#FA2D48] text-white"
+                                  : "bg-white text-[#111113]"
+                              }
                             >
-                              {active && isPlaying ? (
-                                <>
-                                  <Pause className="h-3.5 w-3.5 fill-current" /> Pausar
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="h-3.5 w-3.5 fill-current" />
-                                  {displayPos > 0
-                                    ? `Retomar de ${formatDuration(displayPos)}`
-                                    : "Iniciar capítulo"}
-                                </>
-                              )}
-                            </button>
+                              {active && isPlaying
+                                ? "Pausar"
+                                : displayPos > 0
+                                  ? `Retomar (${formatDuration(displayPos)})`
+                                  : "Iniciar capítulo"}
+                            </GlassButton>
                           </div>
 
                           {/* Auto-saved progress bar */}
@@ -141,30 +153,35 @@ export default function AudiobooksPage() {
                                 }}
                               />
                             </div>
-                            <span className="font-mono text-[11px] tabular-nums text-[#9CA4B8]">
+                            <span className="font-mono text-[11px] tabular-nums text-[#A1A1AA]">
                               {formatDuration(displayPos)} /{" "}
                               {formatDuration(chapter.durationSeconds)} ({pct}%)
                             </span>
                           </div>
 
-                          {/* Bookmarks section */}
-                          <div className="mt-3 space-y-2 border-t border-white/8 pt-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="text"
+                          {/* Bookmarks section (32px sm row) */}
+                          <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-3">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <GlassInput
+                                size="sm"
                                 maxLength={500}
                                 value={noteByChapter[chapter.id] ?? ""}
-                                onChange={(e) =>
+                                onValueChange={(next) =>
                                   setNoteByChapter((prev) => ({
                                     ...prev,
-                                    [chapter.id]: e.target.value,
+                                    [chapter.id]: next,
                                   }))
                                 }
+                                clearLabel="Limpar nota"
                                 placeholder="Adicionar nota ao marcador..."
-                                className="min-w-[180px] flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white placeholder:text-[#697288] focus:border-white/25 focus:outline-none"
+                                material="tinted"
+                                className="min-w-[200px] flex-1 bg-[#1b1b20] text-white"
                               />
-                              <button
-                                type="button"
+                              <GlassButton
+                                size="sm"
+                                material="tinted"
+                                icon={<BookmarkPlus />}
+                                iconPosition="start"
                                 onClick={() => {
                                   const ts = active
                                     ? currentTime
@@ -179,12 +196,14 @@ export default function AudiobooksPage() {
                                     ...prev,
                                     [chapter.id]: "",
                                   }));
+                                  toast.success(
+                                    `Marcador salvo em ${formatDuration(ts)}`
+                                  );
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/8 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/15"
+                                className="bg-[#24242b] text-white"
                               >
-                                <BookmarkPlus className="h-3.5 w-3.5" />
                                 Marcar ({formatDuration(displayPos)})
-                              </button>
+                              </GlassButton>
                             </div>
 
                             {chapterBookmarks.length > 0 && (
@@ -192,7 +211,7 @@ export default function AudiobooksPage() {
                                 {chapterBookmarks.map((bm) => (
                                   <div
                                     key={bm.id}
-                                    className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                                    className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] bg-white/[0.04] px-2.5 py-1.5 text-xs"
                                   >
                                     <button
                                       type="button"
@@ -202,9 +221,9 @@ export default function AudiobooksPage() {
                                           startAtSeconds: bm.timestampSeconds,
                                         })
                                       }
-                                      className="inline-flex items-center gap-1.5 text-left text-[#F4F6FB] hover:text-[var(--ambient-primary)]"
+                                      className="inline-flex items-center gap-1.5 text-left text-[#F4F6FB] hover:text-[#FA2D48]"
                                     >
-                                      <Bookmark className="h-3 w-3 shrink-0 text-[var(--ambient-primary)]" />
+                                      <Bookmark className="h-3 w-3 shrink-0 text-[#FA2D48]" />
                                       <span className="font-mono text-[11px] tabular-nums">
                                         {formatDuration(bm.timestampSeconds)}
                                       </span>
@@ -216,7 +235,7 @@ export default function AudiobooksPage() {
                                       type="button"
                                       aria-label="Excluir marcador"
                                       onClick={() => removeBookmark(bm.id)}
-                                      className="text-[#697288] hover:text-rose-300"
+                                      className="text-[#71717A] hover:text-rose-300"
                                     >
                                       <Trash2 className="h-3 w-3" />
                                     </button>

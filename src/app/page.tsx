@@ -9,9 +9,17 @@ import {
   Mic2,
   Pause,
   Play,
-  SlidersHorizontal,
+  Radio,
+  Upload,
 } from "lucide-react";
 import { MediaCard, WaveformScrubber } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass";
+import { Switch } from "@/components/liquid-glass/controls/Switch";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
 import { CREATORS, ENRICHED_CATALOG } from "@/data/catalog";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
@@ -85,6 +93,7 @@ export default function HomePage() {
   const setMediaMode = usePlayerStore((s) => s.setMediaMode);
 
   const [showLiveVisualizer, setShowLiveVisualizer] = useState(true);
+  const [activeStationId, setActiveStationId] = useState<string | null>(null);
 
   const allItems = [...customItems, ...ENRICHED_CATALOG];
   const activeTrack =
@@ -130,45 +139,66 @@ export default function HomePage() {
 
   return (
     <div className="space-y-10">
-      {/* Apple Music style clean editorial page header */}
+      {/* Editorial page header + Liquid Glass quick links */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
         <h1 className="font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
           Novidades
         </h1>
-        <div className="flex items-center gap-4 text-xs font-medium text-[#A1A1AA]">
-          <Link href="/import" className="transition hover:text-white">
-            Importar músicas
-          </Link>
-          <Link href="/spotify" className="transition hover:text-white">
-            Conectar Spotify
-          </Link>
-        </div>
+        <GlassButtonGroup
+          size="sm"
+          material="clear"
+          tint={0.45}
+          aria-label="Atalhos rápidos"
+        >
+          <GlassButtonGroupItem asChild>
+            <Link href="/import">
+              <Upload />
+              <span>Importar</span>
+            </Link>
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+          <GlassButtonGroupItem asChild>
+            <Link href="/spotify">
+              <Radio className="text-[#1DB954]" />
+              <span>Spotify</span>
+            </Link>
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </header>
 
-      {/* Vagalume.FM inspired instant Mood Stations strip */}
+      {/* Mood Stations strip (quiet tactile editorial chips) */}
       <section aria-label="Estações por clima" className="space-y-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {STATIONS.map((station) => (
-            <button
-              key={station.id}
-              type="button"
-              onClick={() => {
-                const first = station.trackIds[0];
-                if (first) playTrack(first, { queueIds: station.trackIds });
-              }}
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/[0.08] bg-[#18181C] px-3.5 py-2 text-xs font-medium text-[#E4E4E7] transition hover:border-white/20 hover:bg-[#222227] hover:text-white"
-            >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: station.dotColor }}
-              />
-              <span>{station.label}</span>
-            </button>
-          ))}
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          {STATIONS.map((station) => {
+            const isSelected = activeStationId === station.id;
+            return (
+              <button
+                key={station.id}
+                type="button"
+                onClick={() => {
+                  setActiveStationId(station.id);
+                  const first = station.trackIds[0];
+                  if (first) playTrack(first, { queueIds: station.trackIds });
+                }}
+                className={[
+                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition",
+                  isSelected
+                    ? "border-white/25 bg-white/[0.12] text-white"
+                    : "border-white/[0.08] bg-[#16161a] text-[#D4D4D8] hover:border-white/20 hover:bg-[#1f1f24] hover:text-white",
+                ].join(" ")}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: station.dotColor }}
+                />
+                <span>{station.label}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Apple Music inspired 2-column Editorial Feature Banners (kicker + title above artwork) */}
+      {/* 2-Column Editorial Feature Banners — clear Liquid Glass refracts the artwork directly */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {[
           {
@@ -177,7 +207,7 @@ export default function HomePage() {
             subtitle: "MPB eletrônica e arranjos analógicos · inclui videoclipe",
           },
           {
-            kicker: "ATUALIZAÇÃO EDITORIAL",
+            kicker: "SELEÇÃO EDITORIAL",
             item: featureB,
             subtitle: "Sintetizadores noturnos para foco profundo · inclui videoclipe",
           },
@@ -207,7 +237,7 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#1C1C20] ring-1 ring-white/[0.08]">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#1C1C20] ring-1 ring-white/[0.08]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={resolveSafeMediaUrl(item.resolvedCoverUrl)}
@@ -215,11 +245,22 @@ export default function HomePage() {
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                {item.videoUrl && (
+                  <span className="pointer-events-none absolute right-3.5 top-3.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur-md ring-1 ring-white/15">
+                    Clipe
+                  </span>
+                )}
                 <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4">
-                  <p className="line-clamp-1 text-xs text-white/85">{subtitle}</p>
-                  <button
-                    type="button"
-                    aria-label={active && isPlaying ? `Pausar ${item.title}` : `Ouvir ${item.title}`}
+                  <p className="line-clamp-1 text-xs font-medium text-white/85">
+                    {subtitle}
+                  </p>
+                  <GlassButton
+                    size="md"
+                    material="clear"
+                    tint={0.18}
+                    aria-label={
+                      active && isPlaying ? `Pausar ${item.title}` : `Ouvir ${item.title}`
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       handleCardPlay(
@@ -227,14 +268,14 @@ export default function HomePage() {
                         musicItems.map((m) => m.id)
                       );
                     }}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FA2D48] text-white shadow-lg transition hover:scale-105"
+                    className="w-10 !px-0"
                   >
                     {active && isPlaying ? (
-                      <Pause className="h-4 w-4 fill-current" />
+                      <Pause className="fill-current" />
                     ) : (
-                      <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                      <Play className="translate-x-0.5 fill-current" />
                     )}
-                  </button>
+                  </GlassButton>
                 </div>
               </div>
             </article>
@@ -242,31 +283,32 @@ export default function HomePage() {
         })}
       </section>
 
-      {/* SoundCloud inspired Interactive Waveform Strip for Active Track */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#161619] p-5">
+      {/* Active Track Interactive Waveform Strip (plain studio panel + Liquid Glass controls) */}
+      <section className="relative isolate rounded-2xl border border-white/[0.07] bg-[#151518] p-5">
         <div className="flex flex-col gap-5 md:flex-row md:items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={resolvePlayableClientUrl(activeTrack.resolvedCoverUrl)}
             alt={activeTrack.title}
-            className="h-24 w-24 shrink-0 rounded-lg object-cover ring-1 ring-white/10"
+            className="h-24 w-24 shrink-0 rounded-xl object-cover ring-1 ring-white/10"
           />
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
+              <div className="flex min-w-0 items-center gap-3">
+                <GlassButton
+                  size="sm"
+                  material="tinted"
                   aria-label={isPlaying ? "Pausar faixa atual" : "Tocar faixa atual"}
                   onClick={togglePlay}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FF5500] text-white transition hover:brightness-110"
+                  className="w-10 !px-0 bg-[#FA2D48] text-white"
                 >
                   {isPlaying ? (
-                    <Pause className="h-4 w-4 fill-current" />
+                    <Pause className="fill-current" />
                   ) : (
-                    <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                    <Play className="translate-x-0.5 fill-current" />
                   )}
-                </button>
+                </GlassButton>
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium text-[#A1A1AA]">
                     {activeTrack.creator.name}
@@ -277,38 +319,36 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLiveVisualizer((v) => !v)}
-                  className={[
-                    "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition",
-                    showLiveVisualizer
-                      ? "border-white/25 bg-white/12 text-white"
-                      : "border-white/[0.08] bg-[#111113] text-[#D4D4D8] hover:text-white",
-                  ].join(" ")}
+              <div className="flex flex-wrap items-center gap-3">
+                <Switch
+                  size="sm"
+                  label="Visualizador"
+                  labelSide="left"
+                  color="#FA2D48"
+                  checked={showLiveVisualizer}
+                  onChange={setShowLiveVisualizer}
+                />
+
+                <GlassButtonGroup
+                  size="sm"
+                  material="tinted"
+                  aria-label="Ações da faixa atual"
+                  className="bg-[#1e1e23] text-white"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Visualizador
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLyricsFullscreen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 py-1.5 text-xs font-medium text-[#D4D4D8] transition hover:text-white"
-                >
-                  <Mic2 className="h-3.5 w-3.5" />
-                  Letras
-                </button>
-                {activeTrack.videoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setMediaMode("video")}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111113] px-3 py-1.5 text-xs font-medium text-[#D4D4D8] transition hover:text-white"
-                  >
-                    <Film className="h-3.5 w-3.5 text-[#FF5500]" />
-                    Videoclipe
-                  </button>
-                )}
+                  <GlassButtonGroupItem onClick={() => setLyricsFullscreen(true)}>
+                    <Mic2 />
+                    <span>Letras</span>
+                  </GlassButtonGroupItem>
+                  {activeTrack.videoUrl && (
+                    <>
+                      <GlassButtonGroupSeparator />
+                      <GlassButtonGroupItem onClick={() => setMediaMode("video")}>
+                        <Film className="text-[#FF5500]" />
+                        <span>Videoclipe</span>
+                      </GlassButtonGroupItem>
+                    </>
+                  )}
+                </GlassButtonGroup>
               </div>
             </div>
 
@@ -332,7 +372,7 @@ export default function HomePage() {
 
         {/* Expandable Real-Time Audio Visualizer */}
         {showLiveVisualizer && (
-          <div className="mt-4 border-t border-white/[0.08] pt-4">
+          <div className="mt-4 border-t border-white/[0.07] pt-4">
             <AudioVisualizer
               primaryColor={activeTrack.dominantColor}
               secondaryColor={activeTrack.secondaryColor}
@@ -345,9 +385,9 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Apple Music inspired Dense Multi-Column Track List ("Músicas em alta") */}
+      {/* Dense Multi-Column Track List ("Músicas em alta") */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <Link
             href="/music"
             className="group inline-flex items-center gap-1 font-display text-lg font-bold text-[#F5F5F7]"
@@ -358,9 +398,9 @@ export default function HomePage() {
           <button
             type="button"
             onClick={() => setLyricsFullscreen(true)}
-            className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] transition hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A1A1AA] transition hover:text-white"
           >
-            <Maximize2 className="h-3 w-3" />
+            <Maximize2 className="h-3.5 w-3.5" />
             Tela cheia de letras
           </button>
         </div>
@@ -378,9 +418,9 @@ export default function HomePage() {
                     true
                   )
                 }
-                className="group flex cursor-pointer items-center gap-3 border-t border-white/[0.07] py-2.5 transition hover:bg-white/[0.03] px-1.5 rounded-md"
+                className="group flex cursor-pointer items-center gap-3 rounded-lg border-t border-white/[0.07] px-1.5 py-2.5 transition hover:bg-white/[0.035]"
               >
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-[#1C1C20]">
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#1C1C20]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={resolvePlayableClientUrl(item.resolvedCoverUrl)}
@@ -445,13 +485,13 @@ export default function HomePage() {
                       startAtSeconds: progress.positionSeconds,
                     })
                   }
-                  className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-[#161619] p-2.5 text-left transition hover:bg-[#1E1E22]"
+                  className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#151518] p-2.5 text-left transition hover:border-white/[0.14] hover:bg-[#1c1c21]"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={resolvePlayableClientUrl(item.resolvedCoverUrl)}
                     alt={item.title}
-                    className="h-12 w-12 shrink-0 rounded-md object-cover"
+                    className="h-12 w-12 shrink-0 rounded-lg object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-[#F5F5F7]">
@@ -544,7 +584,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Apple Music Circular Artists Strip */}
+      {/* Circular Artists Strip */}
       <section className="space-y-4 border-t border-white/[0.07] pt-6">
         <h2 className="font-display text-lg font-bold text-[#F5F5F7]">Artistas</h2>
         <div className="grid grid-cols-3 gap-6 sm:grid-cols-4 md:grid-cols-6">

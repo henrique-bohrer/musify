@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import {
-  CheckCircle2,
   FileAudio,
   Film,
   HardDrive,
@@ -16,6 +15,16 @@ import {
   Upload,
 } from "lucide-react";
 import { FormatBadge, GlassPanel } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass";
+import { Switch } from "@/components/liquid-glass/controls/Switch";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { GlassSelect } from "@/components/liquid-glass/glass-select";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import {
   extractLocalFileMetadata,
   extractPaletteFromImageBlob,
@@ -54,6 +63,12 @@ interface StagedImport {
   secondaryColor: string;
   autoFetchLrcLib: boolean;
 }
+
+const FORMAT_OPTIONS = [
+  { value: "music", label: "Música" },
+  { value: "podcast_episode", label: "Podcast" },
+  { value: "audiobook_chapter", label: "Audiolivro" },
+];
 
 async function fetchLyricsFromProxy(
   trackName: string,
@@ -110,17 +125,13 @@ export default function ImportMediaPage() {
   const [staged, setStaged] = useState<StagedImport | null>(null);
   const [busy, setBusy] = useState(false);
   const [fetchingTrackId, setFetchingTrackId] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const stagePrimaryFile = async (file: File) => {
-    setErrorMsg(null);
-    setSuccessMsg(null);
     setBusy(true);
     try {
       const validation = await validateAudioOrVideoFile(file);
       if (!validation.ok) {
-        setErrorMsg(validation.error);
+        toast.error(validation.error);
         return;
       }
 
@@ -151,7 +162,7 @@ export default function ImportMediaPage() {
         autoFetchLrcLib: true,
       });
     } catch {
-      setErrorMsg("Não foi possível ler os metadados deste arquivo.");
+      toast.error("Não foi possível ler os metadados deste arquivo.");
     } finally {
       setBusy(false);
     }
@@ -161,15 +172,11 @@ export default function ImportMediaPage() {
     const list = Array.from(files);
     if (list.length === 0) return;
 
-    // Single file -> open staging editor for full control (video/cover/lrc)
     if (list.length === 1) {
       await stagePrimaryFile(list[0]!);
       return;
     }
 
-    // Multiple files -> quick batch import with auto ID3 + LRCLIB!
-    setErrorMsg(null);
-    setSuccessMsg(null);
     setBusy(true);
     let importedCount = 0;
 
@@ -214,11 +221,11 @@ export default function ImportMediaPage() {
       }
 
       if (importedCount > 0) {
-        setSuccessMsg(
-          `${importedCount} arquivo(s) importado(s) e salvo(s) no seu dispositivo!`
+        toast.success(
+          `${importedCount} arquivo(s) importado(s) e salvo(s) no aparelho`
         );
       } else {
-        setErrorMsg("Nenhum arquivo de áudio/vídeo válido foi encontrado na seleção.");
+        toast.error("Nenhum arquivo de áudio/vídeo válido encontrado.");
       }
     } finally {
       setBusy(false);
@@ -227,10 +234,9 @@ export default function ImportMediaPage() {
 
   const handleAttachCover = async (file: File) => {
     if (!staged) return;
-    setErrorMsg(null);
     const check = await validateCoverImageFile(file);
     if (!check.ok) {
-      setErrorMsg(check.error);
+      toast.error(check.error);
       return;
     }
     const palette = await extractPaletteFromImageBlob(file);
@@ -242,31 +248,31 @@ export default function ImportMediaPage() {
       dominantColor: palette.dominantColor,
       secondaryColor: palette.secondaryColor,
     });
+    toast.success("Capa atualizada");
   };
 
   const handleAttachVideo = async (file: File) => {
     if (!staged) return;
-    setErrorMsg(null);
     const check = await validateAudioOrVideoFile(file);
     if (!check.ok || check.kind !== "video") {
-      setErrorMsg("Para videoclipe, selecione um arquivo MP4 ou WebM válido.");
+      toast.error("Para videoclipe, selecione um arquivo MP4 ou WebM válido.");
       return;
     }
     setStaged({ ...staged, videoFile: file });
+    toast.success(`Videoclipe "${file.name}" anexado`);
   };
 
   const handleAttachLrc = async (file: File) => {
     if (!staged) return;
-    setErrorMsg(null);
     const check = validateLrcFile(file);
     if (!check.ok) {
-      setErrorMsg(check.error);
+      toast.error(check.error);
       return;
     }
     const rawText = await file.text();
     const lines = parseLrcContent(rawText);
     if (lines.length === 0) {
-      setErrorMsg("Nenhuma linha com timestamp [mm:ss.xx] encontrada no arquivo .lrc.");
+      toast.error("Nenhuma linha com timestamp [mm:ss.xx] encontrada no .lrc.");
       return;
     }
     setStaged({
@@ -279,6 +285,7 @@ export default function ImportMediaPage() {
       ),
       autoFetchLrcLib: false,
     });
+    toast.success(`Letra sincronizada anexada (${lines.length} linhas)`);
   };
 
   const handleConfirmImport = async (e: React.FormEvent) => {
@@ -286,8 +293,6 @@ export default function ImportMediaPage() {
     if (!staged) return;
 
     setBusy(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
 
     try {
       const id = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -343,12 +348,15 @@ export default function ImportMediaPage() {
         URL.revokeObjectURL(staged.coverPreviewUrl);
       }
       setStaged(null);
-      setSuccessMsg(
-        `"${cleanTitle}" salva com persistência no navegador${finalLyrics ? " + letra sincronizada pronta!" : "!"}`
+      toast.success(
+        `"${cleanTitle}" salva no aparelho`,
+        finalLyrics ? { description: "Letra sincronizada pronta!" } : undefined
       );
       playTrack(enriched.id);
     } catch {
-      setErrorMsg("Erro ao salvar no IndexedDB (verifique espaço disponível no navegador).");
+      toast.error(
+        "Erro ao salvar no IndexedDB (verifique espaço disponível no navegador)."
+      );
     } finally {
       setBusy(false);
     }
@@ -361,12 +369,10 @@ export default function ImportMediaPage() {
     durationSeconds: number
   ) => {
     setFetchingTrackId(trackId);
-    setErrorMsg(null);
-    setSuccessMsg(null);
     try {
       const fetched = await fetchLyricsFromProxy(title, artist, durationSeconds);
       if (!fetched) {
-        setErrorMsg(`Nenhuma letra encontrada no LRCLIB para "${title}".`);
+        toast.info(`Nenhuma letra encontrada no LRCLIB para "${title}".`);
         return;
       }
       await attachLyricsToTrack(trackId, {
@@ -374,7 +380,7 @@ export default function ImportMediaPage() {
         id: `lyr-${trackId}`,
         mediaItemId: trackId,
       });
-      setSuccessMsg(`Letra sincronizada encontrada e salva para "${title}"!`);
+      toast.success(`Letra sincronizada salva para "${title}"`);
     } finally {
       setFetchingTrackId(null);
     }
@@ -393,7 +399,7 @@ export default function ImportMediaPage() {
             Importar Músicas e Mídias
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[#A1A1AA]">
-            Envie seus arquivos MP3, WAV, M4A, OGG, FLAC ou MP4. Capa, artista e letras são preenchidos automaticamente e ficam salvos no seu aparelho.
+            Envie seus arquivos MP3, WAV, M4A, OGG, FLAC ou MP4. Capa, artista e letras são preenchidos automaticamente e ficam salvos no aparelho.
           </p>
         </div>
 
@@ -405,25 +411,6 @@ export default function ImportMediaPage() {
           </div>
         </GlassPanel>
       </header>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-400/30 bg-rose-500/12 px-4 py-3 text-xs text-rose-200"
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      {successMsg && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
 
       {/* Drag & Drop Upload Zone */}
       <div
@@ -449,10 +436,10 @@ export default function ImportMediaPage() {
           }
         }}
         className={[
-          "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition-all",
+          "flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed p-10 text-center transition-all",
           isDragging
-            ? "border-[var(--ambient-primary)] bg-white/10 scale-[1.01]"
-            : "border-white/15 bg-white/[0.03] hover:border-white/30 hover:bg-white/[0.05]",
+            ? "border-[#FA2D48] bg-[#FA2D48]/[0.06]"
+            : "border-white/[0.14] bg-[#151518] hover:border-white/[0.26] hover:bg-[#19191e]",
         ].join(" ")}
       >
         <input
@@ -468,7 +455,7 @@ export default function ImportMediaPage() {
             }
           }}
         />
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-[var(--ambient-primary)]">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.06] text-[#FA2D48]">
           {busy ? (
             <Loader2 className="h-7 w-7 animate-spin" />
           ) : (
@@ -490,26 +477,29 @@ export default function ImportMediaPage() {
       {staged && (
         <GlassPanel variant="elevated" className="p-6">
           <form onSubmit={handleConfirmImport} className="space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-semibold text-white">
                 Configurar faixa antes de salvar
               </h2>
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="clear"
+                tint={0.4}
                 onClick={() => {
-                  if (staged.coverPreviewUrl) URL.revokeObjectURL(staged.coverPreviewUrl);
+                  if (staged.coverPreviewUrl) {
+                    URL.revokeObjectURL(staged.coverPreviewUrl);
+                  }
                   setStaged(null);
                 }}
-                className="text-xs text-[#9CA4B8] hover:text-white"
               >
                 Cancelar
-              </button>
+              </GlassButton>
             </div>
 
             <div className="flex flex-col gap-6 md:flex-row">
               {/* Cover Art Preview + Color Swatches */}
               <div className="flex flex-col items-center gap-3">
-                <div className="relative h-40 w-40 overflow-hidden rounded-2xl bg-[#161A25] ring-1 ring-white/15">
+                <div className="relative h-40 w-40 overflow-hidden rounded-2xl bg-[#1C1C20] ring-1 ring-white/15">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={staged.coverPreviewUrl ?? "/media/covers/default.svg"}
@@ -528,15 +518,17 @@ export default function ImportMediaPage() {
                     e.target.value = "";
                   }}
                 />
-                <button
-                  type="button"
+                <GlassButton
+                  size="sm"
+                  material="tinted"
+                  icon={<ImagePlus />}
+                  iconPosition="start"
                   onClick={() => coverInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs text-white hover:bg-white/12"
+                  className="bg-[#23232a] text-white"
                 >
-                  <ImagePlus className="h-3.5 w-3.5" />
                   Trocar capa
-                </button>
-                <div className="flex items-center gap-2 text-[11px] font-mono text-[#9CA4B8]">
+                </GlassButton>
+                <div className="flex items-center gap-2 font-mono text-[11px] text-[#A1A1AA]">
                   <span
                     className="h-3.5 w-3.5 rounded-full ring-1 ring-white/30"
                     style={{ backgroundColor: staged.dominantColor }}
@@ -549,56 +541,65 @@ export default function ImportMediaPage() {
                 </div>
               </div>
 
-              {/* Metadata Fields */}
+              {/* Metadata Fields (48px lg height aligned with GlassSelect) */}
               <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="space-y-1 text-xs">
-                  <span className="text-[#9CA4B8]">Título *</span>
-                  <input
-                    type="text"
+                <div className="space-y-1.5">
+                  <label className="block px-1 text-xs font-medium text-[#A1A1AA]">
+                    Título *
+                  </label>
+                  <GlassInput
+                    size="lg"
                     required
                     maxLength={120}
                     value={staged.title}
-                    onChange={(e) => setStaged({ ...staged, title: e.target.value })}
-                    className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-sm text-white focus:border-white/30 focus:outline-none"
+                    onValueChange={(next) => setStaged({ ...staged, title: next })}
+                    clearLabel="Limpar título"
+                    material="tinted"
+                    className="w-full bg-[#222228] text-white"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-1 text-xs">
-                  <span className="text-[#9CA4B8]">Artista / Criador</span>
-                  <input
-                    type="text"
+                <div className="space-y-1.5">
+                  <label className="block px-1 text-xs font-medium text-[#A1A1AA]">
+                    Artista / Criador
+                  </label>
+                  <GlassInput
+                    size="lg"
                     maxLength={80}
                     value={staged.artist}
-                    onChange={(e) => setStaged({ ...staged, artist: e.target.value })}
-                    className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-sm text-white focus:border-white/30 focus:outline-none"
+                    onValueChange={(next) => setStaged({ ...staged, artist: next })}
+                    clearLabel="Limpar artista"
+                    material="tinted"
+                    className="w-full bg-[#222228] text-white"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-1 text-xs">
-                  <span className="text-[#9CA4B8]">Álbum / Programa / Livro</span>
-                  <input
-                    type="text"
+                <div className="space-y-1.5">
+                  <label className="block px-1 text-xs font-medium text-[#A1A1AA]">
+                    Álbum / Programa / Livro
+                  </label>
+                  <GlassInput
+                    size="lg"
                     maxLength={100}
                     value={staged.album}
-                    onChange={(e) => setStaged({ ...staged, album: e.target.value })}
-                    className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-sm text-white focus:border-white/30 focus:outline-none"
+                    onValueChange={(next) => setStaged({ ...staged, album: next })}
+                    clearLabel="Limpar álbum"
+                    material="tinted"
+                    className="w-full bg-[#222228] text-white"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-1 text-xs">
-                  <span className="text-[#9CA4B8]">Formato no Musify</span>
-                  <select
+                <div>
+                  <GlassSelect
+                    label="Formato no Musify"
                     value={staged.type}
-                    onChange={(e) =>
-                      setStaged({ ...staged, type: e.target.value as MediaType })
-                    }
-                    className="w-full rounded-xl border border-white/12 bg-[#12151E] px-3 py-2 text-sm text-white focus:outline-none"
-                  >
-                    <option value="music">Música</option>
-                    <option value="podcast_episode">Podcast</option>
-                    <option value="audiobook_chapter">Audiolivro</option>
-                  </select>
-                </label>
+                    onValueChange={(next) => {
+                      if (next) setStaged({ ...staged, type: next as MediaType });
+                    }}
+                    options={FORMAT_OPTIONS}
+                    className="w-full"
+                  />
+                </div>
 
                 {/* Optional Attachments */}
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
@@ -613,17 +614,6 @@ export default function ImportMediaPage() {
                       e.target.value = "";
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => videoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-xs text-white hover:bg-white/12"
-                  >
-                    <Film className="h-3.5 w-3.5 text-emerald-300" />
-                    {staged.videoFile
-                      ? `Vídeo: ${staged.videoFile.name}`
-                      : "+ Anexar videoclipe (.mp4)"}
-                  </button>
-
                   <input
                     ref={lrcInputRef}
                     type="file"
@@ -635,50 +625,67 @@ export default function ImportMediaPage() {
                       e.target.value = "";
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => lrcInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-xs text-white hover:bg-white/12"
+                  <GlassButtonGroup
+                    size="md"
+                    material="tinted"
+                    aria-label="Anexos opcionais"
+                    className="bg-[#23232a] text-white"
                   >
-                    <Mic2 className="h-3.5 w-3.5 text-amber-300" />
-                    {staged.lrcLyrics
-                      ? `Letra .lrc (${staged.lrcLyrics.lines.length} linhas)`
-                      : "+ Anexar letra (.lrc)"}
-                  </button>
+                    <GlassButtonGroupItem
+                      onClick={() => videoInputRef.current?.click()}
+                    >
+                      <Film className="text-emerald-300" />
+                      <span className="max-w-[180px] truncate">
+                        {staged.videoFile
+                          ? `Vídeo: ${staged.videoFile.name}`
+                          : "Anexar videoclipe"}
+                      </span>
+                    </GlassButtonGroupItem>
+                    <GlassButtonGroupSeparator />
+                    <GlassButtonGroupItem
+                      onClick={() => lrcInputRef.current?.click()}
+                    >
+                      <Mic2 className="text-amber-300" />
+                      <span>
+                        {staged.lrcLyrics
+                          ? `Letra (${staged.lrcLyrics.lines.length} linhas)`
+                          : "Anexar .lrc"}
+                      </span>
+                    </GlassButtonGroupItem>
+                  </GlassButtonGroup>
                 </div>
 
                 {staged.type === "music" && !staged.lrcLyrics && (
-                  <label className="flex items-center gap-2.5 text-xs text-[#F4F6FB] sm:col-span-2">
-                    <input
-                      type="checkbox"
+                  <div className="pt-1 sm:col-span-2">
+                    <Switch
+                      size="sm"
+                      color="#FA2D48"
                       checked={staged.autoFetchLrcLib}
-                      onChange={(e) =>
-                        setStaged({ ...staged, autoFetchLrcLib: e.target.checked })
+                      onChange={(checked) =>
+                        setStaged({ ...staged, autoFetchLrcLib: checked })
                       }
-                      className="h-4 w-4 rounded accent-amber-400"
+                      label="Buscar letra sincronizada automaticamente"
+                      description="Consulta o LRCLIB ao salvar esta faixa"
                     />
-                    <Sparkles className="h-3.5 w-3.5 text-[var(--ambient-primary)]" />
-                    Buscar letra sincronizada automaticamente no LRCLIB ao salvar
-                  </label>
+                  </div>
                 )}
 
-                <div className="flex items-center justify-between pt-2 sm:col-span-2">
-                  <span className="font-mono text-xs text-[#9CA4B8]">
-                    Duração detectada: {formatDuration(staged.durationSeconds)} ·{" "}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:col-span-2">
+                  <span className="font-mono text-xs text-[#A1A1AA]">
+                    Duração: {formatDuration(staged.durationSeconds)} ·{" "}
                     {(staged.audioFile.size / (1024 * 1024)).toFixed(2)} MB
                   </span>
-                  <button
+                  <GlassButton
                     type="submit"
+                    size="lg"
+                    material="tinted"
                     disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-xs font-semibold text-[#0B0D12] shadow-lg transition hover:bg-white/90 disabled:opacity-50"
+                    icon={busy ? <Loader2 className="animate-spin" /> : <FileAudio />}
+                    iconPosition="start"
+                    className="bg-[#FA2D48] text-white"
                   >
-                    {busy ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <FileAudio className="h-4 w-4" />
-                    )}
                     Salvar e Reproduzir
-                  </button>
+                  </GlassButton>
                 </div>
               </div>
             </div>
@@ -697,12 +704,12 @@ export default function ImportMediaPage() {
             <p className="font-display text-sm font-semibold text-white">
               Nenhuma mídia local importada ainda
             </p>
-            <p className="mt-1 text-xs text-[#9CA4B8]">
-              Arraste qualquer arquivo MP3, WAV, M4A ou MP4 na área acima — ele ficará salvo no seu navegador mesmo se você recarregar a página.
+            <p className="mt-1 text-xs text-[#A1A1AA]">
+              Arraste qualquer arquivo MP3, WAV, M4A ou MP4 na área acima — ele ficará salvo no navegador mesmo ao recarregar.
             </p>
           </GlassPanel>
         ) : (
-          <GlassPanel variant="surface" className="divide-y divide-white/8 overflow-hidden">
+          <GlassPanel variant="surface" className="divide-y divide-white/[0.06] overflow-hidden">
             {customItems.map((item) => {
               const active = currentTrackId === item.id;
               const isFetching = fetchingTrackId === item.id;
@@ -719,11 +726,12 @@ export default function ImportMediaPage() {
                   }}
                   className={[
                     "flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3 transition hover:bg-white/[0.04]",
-                    active ? "bg-white/[0.08]" : "",
+                    active ? "bg-white/[0.07]" : "",
                   ].join(" ")}
                 >
                   <button
                     type="button"
+                    aria-label={active && isPlaying ? `Pausar ${item.title}` : `Tocar ${item.title}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (active) {
@@ -732,7 +740,12 @@ export default function ImportMediaPage() {
                         playTrack(item.id, { queueIds });
                       }
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white hover:text-[#0B0D12]"
+                    className={[
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition",
+                      active
+                        ? "bg-[#FA2D48] text-white"
+                        : "bg-white/[0.08] text-white hover:bg-white hover:text-[#111113]",
+                    ].join(" ")}
                   >
                     {active && isPlaying ? (
                       <Pause className="h-4 w-4 fill-current" />
@@ -756,12 +769,12 @@ export default function ImportMediaPage() {
                       <FormatBadge type={item.type} compact />
                       {item.videoUrl && <FormatBadge type="video" compact />}
                       {item.lyrics && (
-                        <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] text-amber-200">
+                        <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#D4D4D8]">
                           Letra ({item.lyrics.lines.length})
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-[#9CA4B8]">
+                    <p className="truncate text-xs text-[#A1A1AA]">
                       {item.creator.name} · {item.collection.title} ·{" "}
                       <span className="font-mono tabular-nums">
                         {formatDuration(item.durationSeconds)}
@@ -770,25 +783,36 @@ export default function ImportMediaPage() {
                   </div>
 
                   <div
-                    className="flex items-center gap-1.5"
+                    className="flex items-center gap-2"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {item.lyrics ? (
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
+                        icon={<Mic2 />}
+                        iconPosition="start"
                         onClick={() => {
                           playTrack(item.id, { queueIds });
                           setContextPanel("lyrics");
                         }}
-                        className="inline-flex items-center gap-1 rounded-full border border-white/12 px-3 py-1 text-xs text-white hover:bg-white/10"
+                        className="bg-[#23232a] text-white"
                       >
-                        <Mic2 className="h-3.5 w-3.5" />
                         Ver letra
-                      </button>
+                      </GlassButton>
                     ) : (
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
                         disabled={isFetching}
+                        icon={
+                          isFetching ? (
+                            <Loader2 className="animate-spin" />
+                          ) : (
+                            <Sparkles className="text-[#FA2D48]" />
+                          )
+                        }
+                        iconPosition="start"
                         onClick={() =>
                           void handleFetchLyricsForExisting(
                             item.id,
@@ -797,22 +821,20 @@ export default function ImportMediaPage() {
                             item.durationSeconds
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1 text-xs text-white hover:bg-white/12 disabled:opacity-50"
+                        className="bg-[#23232a] text-white"
                       >
-                        {isFetching ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-3.5 w-3.5 text-[var(--ambient-primary)]" />
-                        )}
-                        Buscar letra (LRCLIB)
-                      </button>
+                        Buscar letra
+                      </GlassButton>
                     )}
 
                     <button
                       type="button"
                       aria-label={`Remover ${item.title}`}
-                      onClick={() => void removeImportedItem(item.id)}
-                      className="rounded-lg p-2 text-[#697288] hover:bg-rose-500/15 hover:text-rose-300"
+                      onClick={() => {
+                        void removeImportedItem(item.id);
+                        toast(`"${item.title}" removida`);
+                      }}
+                      className="rounded-lg p-2 text-[#71717A] hover:bg-rose-500/15 hover:text-rose-300"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

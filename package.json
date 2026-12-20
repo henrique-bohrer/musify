@@ -11,6 +11,8 @@
     "test:security": "tsx tests/security/run-security-audit.ts"
   },
   "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "framer-motion": "^12.6.0",
     "lucide-react": "^0.511.0",
     "next": "^16.5.1",

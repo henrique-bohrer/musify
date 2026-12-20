@@ -15,6 +15,8 @@ import {
   Search,
   Upload,
 } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { resolveSafeMediaUrl } from "@/lib/security/sanitize";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -50,14 +52,14 @@ export function Sidebar() {
     <aside
       aria-label="Navegação principal"
       className={[
-        "hidden h-full shrink-0 flex-col border-r border-white/[0.08] bg-[#161619] pb-[84px] transition-[width] duration-200 lg:flex",
-        collapsed ? "w-[68px]" : "w-[248px]",
+        "hidden h-full shrink-0 flex-col border-r border-white/[0.07] bg-[#131316]/95 pb-[108px] transition-[width] duration-200 lg:flex",
+        collapsed ? "w-[72px]" : "w-[252px]",
       ].join(" ")}
     >
-      {/* Top wordmark */}
-      <div className="flex h-14 items-center justify-between px-4">
+      {/* Top wordmark + collapse button */}
+      <div className="flex h-14 items-center justify-between gap-2 px-4">
         <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#FA2D48] font-display text-sm font-black text-white">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FA2D48] font-display text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(250,45,72,0.75)]">
             M
           </span>
           {!collapsed && (
@@ -67,62 +69,61 @@ export function Sidebar() {
           )}
         </Link>
 
-        <button
-          type="button"
+        <GlassButton
+          size="sm"
+          material="tinted"
           aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
           onClick={toggleCollapsed}
-          className="rounded-md p-1.5 text-[#71717A] transition hover:bg-white/[0.06] hover:text-white"
+          className="w-8 !px-0 bg-[#1e1e23] text-[#A1A1AA] hover:text-white"
         >
-          {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </button>
+          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </GlassButton>
       </div>
 
-      {/* Apple Music style integrated quick search */}
+      {/* Liquid Glass quick search input */}
       {!collapsed ? (
         <form onSubmit={handleQuickSearch} className="px-3 pb-3">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={quickQuery}
-              maxLength={100}
-              onChange={(e) => setQuickQuery(e.target.value)}
-              placeholder="Buscar"
-              aria-label="Busca rápida"
-              className="w-full rounded-lg border border-white/[0.08] bg-[#111113] py-1.5 pl-8 pr-2.5 text-xs text-[#F5F5F7] placeholder:text-[#71717A] focus:border-[#FA2D48]/70 focus:outline-none"
-            />
-          </div>
+          <GlassInput
+            size="sm"
+            type="search"
+            value={quickQuery}
+            maxLength={100}
+            onValueChange={(next) => setQuickQuery(next)}
+            placeholder="Buscar..."
+            aria-label="Busca rápida"
+            clearLabel="Limpar busca"
+            start={<Search />}
+            material="tinted"
+            className="w-full bg-[#1b1b20] text-[#F5F5F7]"
+          />
         </form>
       ) : (
-        <div className="px-3 pb-3">
-          <Link
-            href="/search"
-            title="Buscar"
+        <div className="flex justify-center px-3 pb-3">
+          <GlassButton
+            asChild
+            size="sm"
+            material="tinted"
+            aria-label="Buscar"
             className={[
-              "flex h-9 w-full items-center justify-center rounded-lg transition",
+              "w-8 !px-0",
               pathname.startsWith("/search")
-                ? "bg-white/[0.1] text-[#FA2D48]"
-                : "text-[#A1A1AA] hover:bg-white/[0.06] hover:text-white",
+                ? "bg-[#FA2D48] text-white"
+                : "bg-[#1e1e23] text-[#A1A1AA]",
             ].join(" ")}
           >
-            <Search className="h-4 w-4" />
-          </Link>
+            <Link href="/search" title="Buscar">
+              <Search />
+            </Link>
+          </GlassButton>
         </div>
       )}
 
       {/* Scrollable navigation groups */}
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-1">
         {/* Explore group */}
         <nav className="space-y-0.5">
           {!collapsed && (
-            <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-[#71717A]">
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wide text-[#71717A]">
               Explorar
             </p>
           )}
@@ -134,7 +135,8 @@ export function Sidebar() {
                 href={href}
                 title={collapsed ? label : undefined}
                 className={[
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  collapsed ? "justify-center" : "",
                   active
                     ? "bg-white/[0.09] text-white"
                     : "text-[#D4D4D8] hover:bg-white/[0.05] hover:text-white",
@@ -155,7 +157,7 @@ export function Sidebar() {
         {/* Library group */}
         <nav className="space-y-0.5">
           {!collapsed && (
-            <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-[#71717A]">
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wide text-[#71717A]">
               Sua Biblioteca
             </p>
           )}
@@ -167,7 +169,8 @@ export function Sidebar() {
                 href={href}
                 title={collapsed ? label : undefined}
                 className={[
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  collapsed ? "justify-center" : "",
                   active
                     ? "bg-white/[0.09] text-white"
                     : "text-[#D4D4D8] hover:bg-white/[0.05] hover:text-white",
@@ -188,7 +191,7 @@ export function Sidebar() {
         {/* Playlists with real mini-covers */}
         {!collapsed && playlists.length > 0 && (
           <div className="space-y-1 border-t border-white/[0.07] pt-4">
-            <p className="px-2.5 pb-1 text-[11px] font-semibold text-[#71717A]">
+            <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-[#71717A]">
               Playlists
             </p>
             {playlists.map((pl) => (
@@ -199,13 +202,13 @@ export function Sidebar() {
                   const firstId = pl.itemIds[0];
                   if (firstId) playTrack(firstId, { queueIds: pl.itemIds });
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-white/[0.05]"
+                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition hover:bg-white/[0.05]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={resolveSafeMediaUrl(pl.coverUrl)}
                   alt=""
-                  className="h-7 w-7 shrink-0 rounded object-cover ring-1 ring-white/10"
+                  className="h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-white/10"
                 />
                 <span className="truncate text-[13px] text-[#D4D4D8]">
                   {pl.title}

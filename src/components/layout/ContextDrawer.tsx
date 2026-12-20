@@ -3,11 +3,20 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, BookmarkPlus, ListMusic, Mic2, Trash2, X } from "lucide-react";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { LyricsPanel } from "@/components/player/LyricsPanel";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { formatDuration } from "@/lib/security/sanitize";
-import { usePlayerStore } from "@/store/usePlayerStore";
+import { usePlayerStore, type ContextPanelTab } from "@/store/usePlayerStore";
+
+const DRAWER_TABS = [
+  { value: "queue" as const, label: "Fila", icon: <ListMusic /> },
+  { value: "lyrics" as const, label: "Letras", icon: <Mic2 /> },
+  { value: "chapters" as const, label: "Cap.", icon: <Bookmark /> },
+];
 
 export function ContextDrawer() {
   const contextPanel = usePlayerStore((s) => s.contextPanel);
@@ -29,8 +38,13 @@ export function ContextDrawer() {
 
   const handleAddBookmark = (e: React.FormEvent) => {
     e.preventDefault();
-    addBookmark(track.id, currentTime, bookmarkNote || `Marcador em ${formatDuration(currentTime)}`);
+    addBookmark(
+      track.id,
+      currentTime,
+      bookmarkNote || `Marcador em ${formatDuration(currentTime)}`
+    );
     setBookmarkNote("");
+    toast.success(`Marcador salvo em ${formatDuration(currentTime)}`);
   };
 
   return (
@@ -40,61 +54,29 @@ export function ContextDrawer() {
           initial={{ x: 40, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: 40, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 340, damping: 32 }}
+          transition={{ type: "spring", stiffness: 360, damping: 34 }}
           aria-label="Painel contextual"
-          className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[360px] flex-col border-l border-white/[0.08] bg-[#161619] p-4 pb-[88px] lg:static lg:h-full lg:w-[336px] lg:shrink-0"
+          className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[368px] flex-col border-l border-white/[0.08] bg-[#131316]/96 p-4 pb-[112px] backdrop-blur-xl lg:static lg:h-full lg:w-[348px] lg:shrink-0"
         >
           {/* Tabs header */}
-          <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setContextPanel("queue")}
-                className={[
-                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
-                  contextPanel === "queue"
-                    ? "bg-white/14 text-white"
-                    : "text-[#9CA4B8] hover:text-white",
-                ].join(" ")}
-              >
-                <ListMusic className="h-3.5 w-3.5" />
-                Fila
-              </button>
-              <button
-                type="button"
-                onClick={() => setContextPanel("lyrics")}
-                className={[
-                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
-                  contextPanel === "lyrics"
-                    ? "bg-white/14 text-white"
-                    : "text-[#9CA4B8] hover:text-white",
-                ].join(" ")}
-              >
-                <Mic2 className="h-3.5 w-3.5" />
-                Letras
-              </button>
-              <button
-                type="button"
-                onClick={() => setContextPanel("chapters")}
-                className={[
-                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
-                  contextPanel === "chapters"
-                    ? "bg-white/14 text-white"
-                    : "text-[#9CA4B8] hover:text-white",
-                ].join(" ")}
-              >
-                <Bookmark className="h-3.5 w-3.5" />
-                Capítulos
-              </button>
-            </div>
-            <button
-              type="button"
+          <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+            <GlassTabs<Exclude<ContextPanelTab, null>>
+              aria-label="Alternar painel contextual"
+              size="sm"
+              value={contextPanel}
+              onValueChange={(next) => setContextPanel(next)}
+              highlightClassName="bg-[#2a2a33]"
+              options={DRAWER_TABS}
+            />
+            <GlassButton
+              size="sm"
+              material="tinted"
               aria-label="Fechar painel contextual"
               onClick={() => setContextPanel(null)}
-              className="rounded-lg p-1 text-[#9CA4B8] hover:bg-white/10 hover:text-white"
+              className="w-8 !px-0 bg-[#1e1e23] text-[#A1A1AA] hover:text-white"
             >
-              <X className="h-4 w-4" />
-            </button>
+              <X />
+            </GlassButton>
           </div>
 
           {/* Tab body */}
@@ -107,7 +89,7 @@ export function ContextDrawer() {
               <div className="space-y-5">
                 {/* Chapters list */}
                 <div className="space-y-2">
-                  <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#9CA4B8]">
+                  <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
                     Capítulos ({track.chapters.length})
                   </h3>
                   {track.chapters.length > 0 ? (
@@ -124,8 +106,8 @@ export function ContextDrawer() {
                             className={[
                               "flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition",
                               isActive
-                                ? "border-white/25 bg-white/12 text-white"
-                                : "border-white/5 bg-white/[0.03] text-[#9CA4B8] hover:border-white/15 hover:text-white",
+                                ? "border-white/20 bg-white/[0.1] text-white"
+                                : "border-white/[0.05] bg-white/[0.025] text-[#A1A1AA] hover:border-white/[0.12] hover:text-white",
                             ].join(" ")}
                           >
                             <span className="text-xs font-medium">{ch.title}</span>
@@ -137,41 +119,46 @@ export function ContextDrawer() {
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#697288]">
+                    <p className="text-xs text-[#71717A]">
                       Este item não possui capítulos internos.
                     </p>
                   )}
                 </div>
 
                 {/* Bookmarks creation + list */}
-                <div className="space-y-3 border-t border-white/10 pt-4">
-                  <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#9CA4B8]">
+                <div className="space-y-3 border-t border-white/[0.08] pt-4">
+                  <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
                     Marcadores ({trackBookmarks.length})
                   </h3>
 
-                  <form onSubmit={handleAddBookmark} className="space-y-2">
-                    <input
-                      type="text"
+                  <form onSubmit={handleAddBookmark} className="space-y-2.5">
+                    <GlassInput
+                      size="sm"
                       maxLength={500}
                       value={bookmarkNote}
-                      onChange={(e) => setBookmarkNote(e.target.value)}
+                      onValueChange={setBookmarkNote}
+                      clearLabel="Limpar anotação"
                       placeholder={`Anotação em ${formatDuration(currentTime)}...`}
-                      className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-xs text-white placeholder:text-[#697288] focus:border-white/30 focus:outline-none"
+                      material="tinted"
+                      className="w-full bg-[#1b1b20] text-white"
                     />
-                    <button
+                    <GlassButton
                       type="submit"
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
+                      size="sm"
+                      material="tinted"
+                      icon={<BookmarkPlus />}
+                      iconPosition="start"
+                      className="w-full bg-white text-[#111113]"
                     >
-                      <BookmarkPlus className="h-3.5 w-3.5" />
-                      Salvar marcador em {formatDuration(currentTime)}
-                    </button>
+                      Salvar em {formatDuration(currentTime)}
+                    </GlassButton>
                   </form>
 
                   <div className="space-y-1.5">
                     {trackBookmarks.map((bm) => (
                       <div
                         key={bm.id}
-                        className="flex items-start justify-between gap-2 rounded-xl border border-white/8 bg-white/[0.03] p-2.5"
+                        className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5"
                       >
                         <button
                           type="button"
@@ -189,7 +176,7 @@ export function ContextDrawer() {
                           type="button"
                           aria-label="Remover marcador"
                           onClick={() => removeBookmark(bm.id)}
-                          className="rounded p-1 text-[#697288] hover:bg-rose-500/20 hover:text-rose-300"
+                          className="rounded-lg p-1 text-[#71717A] hover:bg-rose-500/20 hover:text-rose-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

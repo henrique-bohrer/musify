@@ -27,7 +27,18 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { IconButton, ScrubSlider } from "@/components/design-system";
+import { ScrubSlider } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassCard,
+  GlassTabs,
+} from "@/components/liquid-glass";
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
 import { QueuePanel } from "@/components/player/QueuePanel";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
@@ -43,12 +54,9 @@ import type { LyricLine, PlaybackRate } from "@/types/media";
 const PLAYBACK_RATES: PlaybackRate[] = [0.75, 1, 1.25, 1.5, 2];
 
 /**
- * Apple Music-inspired Full-Screen Now Playing view for Desktop & Mobile.
- * - Dynamic blurred album-artwork atmospheric backdrop.
- * - Left column: tactile album artwork (scales gently on play/pause), progress scrub,
- *   full transport controls, volume, speed, sleep timer & video switch.
- * - Right column: large masked synchronized lyrics, Up Next queue, real-time Canvas visualizer,
- *   or podcast/audiobook chapters & bookmarks.
+ * Full-Screen Now Playing stage (Desktop & Mobile).
+ * Clear WebGL2 Liquid Glass controls sit directly over the blurred album artwork backdrop
+ * so every button, tab lens, and slider bends the real colours of the music.
  */
 export function NowPlayingFullscreen() {
   const isOpen = usePlayerStore((s) => s.isLyricsFullscreen);
@@ -94,7 +102,6 @@ export function NowPlayingFullscreen() {
 
   const [mobileSection, setMobileSection] = useState<"player" | NowPlayingTab>("player");
   const [searchingLrc, setSearchingLrc] = useState(false);
-  const [lrcStatus, setLrcStatus] = useState<string | null>(null);
   const [bookmarkNote, setBookmarkNote] = useState("");
 
   const track = useMemo(
@@ -131,7 +138,6 @@ export function NowPlayingFullscreen() {
     return found;
   }, [lines, currentMs]);
 
-  // Smooth Apple Music auto-scroll keeping active verse centered
   useEffect(() => {
     if (!isOpen || activeLyricIndex < 0) return;
     if (activeTab !== "lyrics" && mobileSection !== "lyrics") return;
@@ -142,7 +148,6 @@ export function NowPlayingFullscreen() {
     });
   }, [activeLyricIndex, isOpen, activeTab, mobileSection]);
 
-  // ESC closes fullscreen Now Playing
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -165,7 +170,6 @@ export function NowPlayingFullscreen() {
 
   const handleFetchLrcLib = async () => {
     setSearchingLrc(true);
-    setLrcStatus(null);
     try {
       const params = new URLSearchParams({
         trackName: track.title,
@@ -182,7 +186,7 @@ export function NowPlayingFullscreen() {
         error?: string;
       };
       if (!res.ok) {
-        setLrcStatus(data.error ?? "Não foi possível buscar a letra agora.");
+        toast.error(data.error ?? "Não foi possível buscar a letra agora.");
       } else if (data.found && Array.isArray(data.lines) && data.lines.length > 0) {
         const lyricsObj = buildSynchronizedLyricsObject(
           track.id,
@@ -191,12 +195,12 @@ export function NowPlayingFullscreen() {
           data.attribution ?? "LRCLIB"
         );
         await attachLyricsToTrack(track.id, lyricsObj);
-        setLrcStatus("Letra sincronizada carregada!");
+        toast.success("Letra sincronizada carregada!");
       } else {
-        setLrcStatus("Nenhuma letra encontrada para esta faixa.");
+        toast.info("Nenhuma letra encontrada para esta faixa.");
       }
     } catch {
-      setLrcStatus("Erro ao buscar letra.");
+      toast.error("Erro ao buscar letra.");
     } finally {
       setSearchingLrc(false);
     }
@@ -210,50 +214,54 @@ export function NowPlayingFullscreen() {
       bookmarkNote || `Marcador em ${formatDuration(currentTime)}`
     );
     setBookmarkNote("");
+    toast.success(`Marcador salvo em ${formatDuration(currentTime)}`);
   };
 
   const rightPanelContent = (tab: NowPlayingTab) => {
     if (tab === "lyrics") {
       if (lines.length === 0) {
         return (
-          <div className="my-auto flex max-w-md flex-col items-start gap-4 rounded-2xl border border-white/10 bg-black/25 p-7 backdrop-blur-md">
+          <GlassCard
+            tint={0.56}
+            blur={8}
+            className="my-auto flex max-w-md flex-col items-start gap-4 p-7"
+          >
             <div>
               <p className="font-display text-lg font-semibold text-white">
                 Letra ainda não disponível
               </p>
-              <p className="mt-1 text-sm text-white/65">
+              <p className="mt-1 text-sm text-white/70">
                 {track.type === "music"
-                  ? "Você pode tentar buscar a letra sincronizada automaticamente ou alternar para o Visualizador ou a Fila."
+                  ? "Você pode buscar a letra sincronizada automaticamente ou alternar para o Visualizador ou a Fila."
                   : "Para podcasts e audiolivros, explore os Capítulos e Marcadores na aba ao lado."}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {track.type === "music" && (
-                <button
-                  type="button"
+                <GlassButton
+                  size="md"
+                  material="tinted"
                   disabled={searchingLrc}
                   onClick={handleFetchLrcLib}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#111113] transition hover:bg-white/90 disabled:opacity-50"
+                  icon={searchingLrc ? <Loader2 className="animate-spin" /> : <Mic2 />}
+                  iconPosition="start"
+                  className="bg-white text-[#111113]"
                 >
-                  {searchingLrc ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Mic2 className="h-3.5 w-3.5" />
-                  )}
-                  Buscar letra sincronizada
-                </button>
+                  Buscar letra
+                </GlassButton>
               )}
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.28}
+                icon={<Activity />}
+                iconPosition="start"
                 onClick={() => setNowPlayingTab("visualizer")}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/15"
               >
-                <Activity className="h-3.5 w-3.5" />
-                Abrir visualizador
-              </button>
+                Visualizador
+              </GlassButton>
             </div>
-            {lrcStatus && <p className="text-xs text-amber-200">{lrcStatus}</p>}
-          </div>
+          </GlassCard>
         );
       }
 
@@ -301,7 +309,7 @@ export function NowPlayingFullscreen() {
 
     if (tab === "queue") {
       return (
-        <div className="h-full overflow-hidden rounded-2xl border border-white/10 bg-black/25 p-5 backdrop-blur-md">
+        <div className="h-full overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-5 backdrop-blur-md">
           <QueuePanel />
         </div>
       );
@@ -317,7 +325,7 @@ export function NowPlayingFullscreen() {
             trackTitle={track.title}
             height={330}
             showModeSwitcher
-            className="bg-black/30 backdrop-blur-md"
+            className="bg-black/35 backdrop-blur-md"
           />
         </div>
       );
@@ -325,7 +333,7 @@ export function NowPlayingFullscreen() {
 
     // Chapters & Bookmarks
     return (
-      <div className="flex h-full flex-col gap-5 overflow-y-auto rounded-2xl border border-white/10 bg-black/25 p-5 backdrop-blur-md">
+      <div className="flex h-full flex-col gap-5 overflow-y-auto rounded-3xl border border-white/10 bg-black/30 p-5 backdrop-blur-md">
         <div className="space-y-2.5">
           <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">
             Capítulos ({track.chapters.length})
@@ -367,22 +375,27 @@ export function NowPlayingFullscreen() {
           <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">
             Marcadores ({trackBookmarks.length})
           </h3>
-          <form onSubmit={handleAddBookmark} className="flex gap-2">
-            <input
-              type="text"
+          <form onSubmit={handleAddBookmark} className="flex items-center gap-2.5">
+            <GlassInput
+              size="md"
               maxLength={500}
               value={bookmarkNote}
-              onChange={(e) => setBookmarkNote(e.target.value)}
+              onValueChange={setBookmarkNote}
+              clearLabel="Limpar anotação"
               placeholder={`Anotação em ${formatDuration(currentTime)}...`}
-              className="flex-1 rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-xs text-white placeholder:text-white/45 focus:border-white/35 focus:outline-none"
+              tint={0.45}
+              className="flex-1"
             />
-            <button
+            <GlassButton
               type="submit"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-[#111113] hover:bg-white/90"
+              size="md"
+              material="tinted"
+              icon={<BookmarkPlus />}
+              iconPosition="start"
+              className="bg-white text-[#111113]"
             >
-              <BookmarkPlus className="h-3.5 w-3.5" />
               Marcar
-            </button>
+            </GlassButton>
           </form>
 
           <div className="space-y-1.5">
@@ -419,27 +432,35 @@ export function NowPlayingFullscreen() {
     );
   };
 
-  const TABS: { id: NowPlayingTab; label: string; icon: typeof Mic2 }[] = [
-    { id: "lyrics", label: "Letras", icon: Mic2 },
-    { id: "queue", label: "A Seguir", icon: ListMusic },
-    { id: "visualizer", label: "Visualizador", icon: Activity },
-    { id: "chapters", label: "Capítulos", icon: Bookmark },
+  const DESKTOP_TABS = [
+    { value: "lyrics" as const, label: "Letras", icon: <Mic2 /> },
+    { value: "queue" as const, label: "A Seguir", icon: <ListMusic /> },
+    { value: "visualizer" as const, label: "Visualizador", icon: <Activity /> },
+    { value: "chapters" as const, label: "Capítulos", icon: <Bookmark /> },
+  ];
+
+  const MOBILE_TABS = [
+    { value: "player" as const, label: "Capa" },
+    { value: "lyrics" as const, label: "Letras" },
+    { value: "queue" as const, label: "Fila" },
+    { value: "visualizer" as const, label: "Vis." },
+    { value: "chapters" as const, label: "Cap." },
   ];
 
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0, y: 28 }}
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 28 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           role="dialog"
           aria-modal="true"
           aria-label="Reproduzindo agora em tela cheia"
-          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#111113]"
+          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0e0e10]"
         >
-          {/* Apple Music signature dynamic blurred album-art mesh backdrop */}
+          {/* Dynamic blurred album-art atmospheric backdrop */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
@@ -448,84 +469,79 @@ export function NowPlayingFullscreen() {
             <img
               src={coverSrc}
               alt=""
-              className="h-full w-full scale-125 object-cover opacity-55 blur-[90px] saturate-[1.8] transition-all duration-700"
+              className="h-full w-full scale-125 object-cover opacity-65 blur-[85px] saturate-[1.8] transition-all duration-700"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/55 to-black/80" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-black/80" />
           </div>
 
-          {/* Top Bar */}
-          <div className="flex shrink-0 items-center justify-between px-5 py-4 md:px-10">
-            <button
-              type="button"
+          {/* Top Bar (40 px md row) */}
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 md:px-10">
+            <GlassButton
+              size="md"
+              material="clear"
+              tint={0.25}
+              icon={<ChevronDown />}
+              iconPosition="start"
               onClick={closeNowPlaying}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/20"
             >
-              <ChevronDown className="h-4 w-4" />
               Voltar
-            </button>
+            </GlassButton>
 
-            {/* Desktop Stage Tabs */}
-            <div className="hidden items-center gap-1 rounded-full bg-black/30 p-1 backdrop-blur-md ring-1 ring-white/10 lg:flex">
-              {TABS.map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setNowPlayingTab(id)}
-                    className={[
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-                      active
-                        ? "bg-white text-[#111113]"
-                        : "text-white/75 hover:text-white",
-                    ].join(" ")}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {label}
-                  </button>
-                );
-              })}
+            {/* Desktop Stage Tabs (Liquid Glass travelling lens) */}
+            <div className="hidden lg:block">
+              <GlassTabs<NowPlayingTab>
+                aria-label="Seção do reprodutor"
+                size="md"
+                value={activeTab}
+                onValueChange={setNowPlayingTab}
+                highlightClassName="bg-[#2a2a33]"
+                options={DESKTOP_TABS}
+              />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2.5">
               {hasVideo && (
-                <button
-                  type="button"
+                <GlassButton
+                  size="md"
+                  material="clear"
+                  tint={0.25}
+                  icon={<Film />}
+                  iconPosition="start"
                   onClick={() => {
                     closeNowPlaying();
                     toggleMediaMode();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/20"
                 >
-                  <Film className="h-3.5 w-3.5" />
                   {mediaMode === "video" ? "Áudio" : "Videoclipe"}
-                </button>
+                </GlassButton>
               )}
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.25}
                 aria-label="Fechar tela cheia (ESC)"
                 onClick={closeNowPlaying}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
+                className="w-10 !px-0"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X />
+              </GlassButton>
             </div>
           </div>
 
-          {/* Main Stage: Desktop 2-Column Split / Mobile Switchable */}
+          {/* Main Stage */}
           <div className="mx-auto grid min-h-0 w-full max-w-[1320px] flex-1 grid-cols-1 gap-8 px-6 pb-8 md:px-12 lg:grid-cols-12 lg:items-center lg:gap-12">
-            {/* LEFT COLUMN: Apple Music Big Artwork + Full Controls */}
+            {/* LEFT COLUMN: Big Artwork + Liquid Glass Transport */}
             <div
               className={[
-                "mx-auto flex w-full max-w-[400px] flex-col justify-center gap-6 lg:col-span-5",
+                "mx-auto flex w-full max-w-[404px] flex-col justify-center gap-5 lg:col-span-5",
                 mobileSection === "player" ? "flex" : "hidden lg:flex",
               ].join(" ")}
             >
-              {/* Tactile Album Art (gently lifts on play, settles on pause — signature Apple Music feel) */}
+              {/* Tactile Album Art */}
               <motion.div
                 animate={{ scale: isPlaying ? 1 : 0.94 }}
                 transition={{ type: "spring", stiffness: 260, damping: 24 }}
-                className="aspect-square w-full overflow-hidden rounded-2xl bg-[#1C1C20] shadow-[0_32px_70px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
+                className="aspect-square w-full overflow-hidden rounded-3xl bg-[#1C1C20] shadow-[0_32px_70px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -536,7 +552,7 @@ export function NowPlayingFullscreen() {
               </motion.div>
 
               {/* Title + Artist + Favorite */}
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
                     {track.title}
@@ -545,19 +561,16 @@ export function NowPlayingFullscreen() {
                     {track.creator.name} — {track.collection.title}
                   </p>
                 </div>
-                <IconButton
-                  label={isLiked ? "Remover dos favoritos" : "Favoritar"}
-                  active={isLiked}
+                <GlassButton
+                  size="md"
+                  material="clear"
+                  tint={0.25}
+                  aria-label={isLiked ? "Remover dos favoritos" : "Favoritar"}
                   onClick={() => toggleLike(track.id)}
+                  className="w-10 !px-0"
                 >
-                  <Heart
-                    className={
-                      isLiked
-                        ? "h-5 w-5 fill-[#FA2D48] text-[#FA2D48]"
-                        : "h-5 w-5 text-white/80"
-                    }
-                  />
-                </IconButton>
+                  <Heart className={isLiked ? "fill-[#FA2D48] text-[#FA2D48]" : ""} />
+                </GlassButton>
               </div>
 
               {/* Scrubber */}
@@ -576,126 +589,144 @@ export function NowPlayingFullscreen() {
                 </div>
               </div>
 
-              {/* Transport Controls */}
-              <div className="flex items-center justify-between">
-                <IconButton
-                  label="Ordem aleatória"
-                  active={isShuffled}
-                  onClick={toggleShuffle}
+              {/* Liquid Glass Transport Row (48 px lg height) */}
+              <div className="flex items-center justify-center gap-3">
+                <GlassButtonGroup
+                  size="lg"
+                  material="clear"
+                  tint={0.25}
+                  aria-label="Controles anteriores"
                 >
-                  <Shuffle
-                    className={isShuffled ? "h-4.5 w-4.5 text-[#FA2D48]" : "h-4.5 w-4.5 text-white/75"}
-                  />
-                </IconButton>
-
-                <IconButton label="Anterior" onClick={prevTrack}>
-                  <SkipBack className="h-6 w-6 fill-white text-white" />
-                </IconButton>
-
-                {isSpokenFormat && (
-                  <IconButton
-                    label="Retroceder 15s"
-                    onClick={() => seekRelative(-15)}
+                  <GlassButtonGroupItem
+                    aria-label="Ordem aleatória"
+                    onClick={toggleShuffle}
+                    className={isShuffled ? "px-2.5 text-[#FA2D48]" : "px-2.5"}
                   >
-                    <RotateCcw className="h-5 w-5 text-white/85" />
-                  </IconButton>
-                )}
+                    <Shuffle />
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupItem
+                    aria-label="Anterior"
+                    onClick={prevTrack}
+                    className="px-2.5"
+                  >
+                    <SkipBack className="fill-current" />
+                  </GlassButtonGroupItem>
+                  {isSpokenFormat && (
+                    <GlassButtonGroupItem
+                      aria-label="Retroceder 15s"
+                      onClick={() => seekRelative(-15)}
+                      className="px-2.5"
+                    >
+                      <RotateCcw />
+                    </GlassButtonGroupItem>
+                  )}
+                </GlassButtonGroup>
 
-                <button
-                  type="button"
+                <GlassButton
+                  size="lg"
+                  material="tinted"
                   aria-label={isPlaying ? "Pausar" : "Reproduzir"}
                   onClick={togglePlay}
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[#111113] shadow-2xl transition hover:scale-105 active:scale-95"
+                  className="w-14 !px-0 bg-white text-[#111113]"
                 >
                   {isPlaying ? (
-                    <Pause className="h-7 w-7 fill-current" />
+                    <Pause className="fill-current" />
                   ) : (
-                    <Play className="h-7 w-7 translate-x-0.5 fill-current" />
+                    <Play className="translate-x-0.5 fill-current" />
                   )}
-                </button>
+                </GlassButton>
 
-                {isSpokenFormat && (
-                  <IconButton
-                    label="Avançar 30s"
-                    onClick={() => seekRelative(30)}
-                  >
-                    <RotateCw className="h-5 w-5 text-white/85" />
-                  </IconButton>
-                )}
-
-                <IconButton label="Próxima" onClick={nextTrack}>
-                  <SkipForward className="h-6 w-6 fill-white text-white" />
-                </IconButton>
-
-                <IconButton
-                  label={`Repetir: ${repeatMode}`}
-                  active={repeatMode !== "off"}
-                  onClick={cycleRepeat}
+                <GlassButtonGroup
+                  size="lg"
+                  material="clear"
+                  tint={0.25}
+                  aria-label="Controles seguintes"
                 >
-                  {repeatMode === "one" ? (
-                    <Repeat1 className="h-4.5 w-4.5 text-[#FA2D48]" />
-                  ) : (
-                    <Repeat
-                      className={
-                        repeatMode !== "off"
-                          ? "h-4.5 w-4.5 text-[#FA2D48]"
-                          : "h-4.5 w-4.5 text-white/75"
-                      }
-                    />
+                  {isSpokenFormat && (
+                    <GlassButtonGroupItem
+                      aria-label="Avançar 30s"
+                      onClick={() => seekRelative(30)}
+                      className="px-2.5"
+                    >
+                      <RotateCw />
+                    </GlassButtonGroupItem>
                   )}
-                </IconButton>
+                  <GlassButtonGroupItem
+                    aria-label="Próxima"
+                    onClick={nextTrack}
+                    className="px-2.5"
+                  >
+                    <SkipForward className="fill-current" />
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupItem
+                    aria-label={`Repetir: ${repeatMode}`}
+                    onClick={cycleRepeat}
+                    className={repeatMode !== "off" ? "px-2.5 text-[#FA2D48]" : "px-2.5"}
+                  >
+                    {repeatMode === "one" ? <Repeat1 /> : <Repeat />}
+                  </GlassButtonGroupItem>
+                </GlassButtonGroup>
               </div>
 
-              {/* Volume + Utility Strip */}
+              {/* Liquid Glass Volume Lens + Utility Row */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
+                  <GlassButton
+                    size="sm"
+                    material="clear"
+                    tint={0.25}
                     aria-label={isMuted ? "Ativar som" : "Silenciar"}
                     onClick={toggleMute}
-                    className="text-white/70 hover:text-white"
+                    className="w-8 !px-0"
                   >
-                    {isMuted || volume === 0 ? (
-                      <VolumeX className="h-4 w-4" />
-                    ) : (
-                      <Volume2 className="h-4 w-4" />
-                    )}
-                  </button>
-                  <ScrubSlider
-                    ariaLabel="Volume"
-                    value={isMuted ? 0 : volume * 100}
-                    max={100}
-                    step={5}
-                    onChange={(v) => setVolume(v / 100)}
-                  />
+                    {isMuted || volume === 0 ? <VolumeX /> : <Volume2 />}
+                  </GlassButton>
+                  <div className="flex-1">
+                    <RangeSlider
+                      label=""
+                      showValue={false}
+                      size="sm"
+                      color="#FA2D48"
+                      lensScale={0.8}
+                      value={isMuted ? 0 : Math.round(volume * 100)}
+                      min={0}
+                      max={100}
+                      step={1}
+                      onChange={(v) => setVolume(v / 100)}
+                    />
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-white/70">
-                  <button
-                    type="button"
-                    onClick={cycleRate}
-                    className="rounded-md bg-white/10 px-2.5 py-1 font-mono text-[11px] text-white hover:bg-white/15"
+                <div className="flex items-center justify-center">
+                  <GlassButtonGroup
+                    size="sm"
+                    material="clear"
+                    tint={0.25}
+                    aria-label="Velocidade e temporizador"
                   >
-                    {playbackRate}x
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSleepTimerOpen(true)}
-                    className={[
-                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] transition",
-                      sleepTimerEndsAt || sleepAtTrackEnd
-                        ? "bg-amber-400/20 text-amber-200"
-                        : "bg-white/10 text-white/80 hover:bg-white/15",
-                    ].join(" ")}
-                  >
-                    <Moon className="h-3.5 w-3.5" />
-                    Sleep Timer
-                  </button>
+                    <GlassButtonGroupItem
+                      aria-label={`Velocidade ${playbackRate}x`}
+                      onClick={cycleRate}
+                      className="font-mono text-xs tabular-nums"
+                    >
+                      {playbackRate}x
+                    </GlassButtonGroupItem>
+                    <GlassButtonGroupSeparator />
+                    <GlassButtonGroupItem
+                      onClick={() => setSleepTimerOpen(true)}
+                      className={
+                        sleepTimerEndsAt || sleepAtTrackEnd ? "text-amber-300" : ""
+                      }
+                    >
+                      <Moon />
+                      <span>Sleep Timer</span>
+                    </GlassButtonGroupItem>
+                  </GlassButtonGroup>
                 </div>
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Synchronized Lyrics / Queue / Visualizer / Chapters */}
+            {/* RIGHT COLUMN */}
             <div
               className={[
                 "flex h-full min-h-0 flex-col lg:col-span-7",
@@ -708,38 +739,19 @@ export function NowPlayingFullscreen() {
             </div>
           </div>
 
-          {/* Mobile Bottom Switcher Bar */}
-          <div className="flex shrink-0 items-center justify-around border-t border-white/10 bg-black/40 px-4 py-3 backdrop-blur-md lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileSection("player")}
-              className={[
-                "rounded-full px-3 py-1 text-xs font-medium",
-                mobileSection === "player"
-                  ? "bg-white text-[#111113]"
-                  : "text-white/75",
-              ].join(" ")}
-            >
-              Capa
-            </button>
-            {TABS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setMobileSection(id);
-                  setNowPlayingTab(id);
-                }}
-                className={[
-                  "rounded-full px-3 py-1 text-xs font-medium",
-                  mobileSection === id
-                    ? "bg-white text-[#111113]"
-                    : "text-white/75",
-                ].join(" ")}
-              >
-                {label}
-              </button>
-            ))}
+          {/* Mobile Bottom Glass Tabs */}
+          <div className="flex shrink-0 items-center justify-center border-t border-white/10 bg-black/40 px-4 py-3 backdrop-blur-md lg:hidden">
+            <GlassTabs<"player" | NowPlayingTab>
+              aria-label="Alternar visualização mobile"
+              size="sm"
+              value={mobileSection}
+              onValueChange={(next) => {
+                setMobileSection(next);
+                if (next !== "player") setNowPlayingTab(next);
+              }}
+              highlightClassName="bg-[#2a2a33]"
+              options={MOBILE_TABS}
+            />
           </div>
         </motion.div>
       )}

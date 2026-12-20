@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Bookmark, Heart, ListMusic, Play, Plus, Trash2 } from "lucide-react";
 import { GlassPanel, MediaCard } from "@/components/design-system";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { GlassSelect } from "@/components/liquid-glass/glass-select";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { ENRICHED_CATALOG } from "@/data/catalog";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration, resolveSafeMediaUrl } from "@/lib/security/sanitize";
@@ -46,6 +50,7 @@ export default function LibraryPage() {
       return;
     }
     createPlaylist(parsed.data.title, parsed.data.description, [currentTrackId]);
+    toast.success(`Playlist "${parsed.data.title}" criada`);
     setTitle("");
     setDescription("");
     setFormError(null);
@@ -53,79 +58,89 @@ export default function LibraryPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold text-white">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#F5F5F7]">
             Sua Biblioteca
           </h1>
-          <p className="mt-1 text-sm text-[#9CA4B8]">
-            Gerencie playlists personalizadas, faixas favoritas e marcadores de audiolivros/podcasts.
+          <p className="mt-1 text-sm text-[#A1A1AA]">
+            Playlists personalizadas, faixas favoritas e marcadores de audiolivros e podcasts.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: "playlists", label: `Playlists (${playlists.length})`, icon: ListMusic },
-              { id: "favorites", label: `Favoritos (${favoriteItems.length})`, icon: Heart },
-              { id: "bookmarks", label: `Marcadores (${bookmarks.length})`, icon: Bookmark },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={[
-                "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition",
-                tab === id
-                  ? "border-white/30 bg-white text-[#0B0D12]"
-                  : "border-white/12 bg-white/[0.04] text-[#9CA4B8] hover:text-white",
-              ].join(" ")}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+        <GlassTabs<LibraryTab>
+          aria-label="Seções da biblioteca"
+          size="md"
+          value={tab}
+          onValueChange={setTab}
+          highlightClassName="bg-[#2a2a33]"
+          options={[
+            {
+              value: "playlists",
+              label: `Playlists (${playlists.length})`,
+              icon: <ListMusic />,
+            },
+            {
+              value: "favorites",
+              label: `Favoritos (${favoriteItems.length})`,
+              icon: <Heart />,
+            },
+            {
+              value: "bookmarks",
+              label: `Marcadores (${bookmarks.length})`,
+              icon: <Bookmark />,
+            },
+          ]}
+        />
       </header>
 
       {tab === "playlists" && (
         <div className="space-y-6">
-          {/* Create Playlist Form (Zod validated + sanitized) */}
+          {/* Create Playlist Form (40px md row) */}
           <GlassPanel variant="surface" className="p-5">
             <h2 className="font-display text-base font-semibold text-white">
               Criar nova playlist
             </h2>
             <form
               onSubmit={handleCreatePlaylist}
-              className="mt-3 flex flex-col gap-3 md:flex-row"
+              className="mt-3 flex flex-col gap-3 md:flex-row md:items-center"
             >
-              <input
-                type="text"
+              <GlassInput
+                size="md"
                 maxLength={100}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onValueChange={(next) => {
+                  setTitle(next);
+                  if (formError) setFormError(null);
+                }}
+                clearLabel="Limpar nome"
                 placeholder="Nome da playlist..."
-                className="flex-1 rounded-xl border border-white/12 bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-[#697288] focus:border-white/30 focus:outline-none"
+                material="tinted"
+                className="w-full flex-1 bg-[#1b1b20] text-white"
               />
-              <input
-                type="text"
+              <GlassInput
+                size="md"
                 maxLength={300}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onValueChange={setDescription}
+                clearLabel="Limpar descrição"
                 placeholder="Descrição opcional..."
-                className="flex-1 rounded-xl border border-white/12 bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-[#697288] focus:border-white/30 focus:outline-none"
+                material="tinted"
+                className="w-full flex-1 bg-[#1b1b20] text-white"
               />
-              <button
+              <GlassButton
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-[#0B0D12] transition hover:bg-white/90"
+                size="md"
+                material="tinted"
+                icon={<Plus />}
+                iconPosition="start"
+                className="bg-[#FA2D48] text-white"
               >
-                <Plus className="h-4 w-4" />
                 Criar playlist
-              </button>
+              </GlassButton>
             </form>
             {formError && (
-              <p className="mt-2 text-xs text-rose-300" role="alert">
+              <p className="mt-2.5 text-xs text-rose-300" role="alert">
                 {formError}
               </p>
             )}
@@ -137,6 +152,10 @@ export default function LibraryPage() {
               const items = pl.itemIds
                 .map((id) => lookupItem(id))
                 .filter((m): m is NonNullable<typeof m> => Boolean(m));
+              const addableItems = allItems.filter(
+                (m) => !pl.itemIds.includes(m.id)
+              );
+
               return (
                 <GlassPanel key={pl.id} variant="surface" className="p-5">
                   <div className="flex items-start justify-between gap-4">
@@ -145,34 +164,36 @@ export default function LibraryPage() {
                       <img
                         src={resolveSafeMediaUrl(pl.coverUrl)}
                         alt={pl.title}
-                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-white/10"
                       />
                       <div>
                         <h3 className="font-display text-lg font-semibold text-white">
                           {pl.title}
                         </h3>
-                        <p className="text-xs text-[#9CA4B8]">{pl.description}</p>
-                        <p className="mt-1 font-mono text-[11px] text-[#697288]">
+                        <p className="text-xs text-[#A1A1AA]">{pl.description}</p>
+                        <p className="mt-1 font-mono text-[11px] text-[#71717A]">
                           {items.length} item(ns)
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
                       disabled={items.length === 0}
+                      icon={<Play className="fill-current" />}
+                      iconPosition="start"
                       onClick={() => {
                         const first = items[0];
                         if (first) playTrack(first.id, { queueIds: pl.itemIds });
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0B0D12] disabled:opacity-40"
+                      className="bg-white text-[#111113]"
                     >
-                      <Play className="h-3.5 w-3.5 fill-current" />
                       Tocar
-                    </button>
+                    </GlassButton>
                   </div>
 
                   {/* Playlist Tracks */}
-                  <ul className="mt-4 divide-y divide-white/8 border-t border-white/8 pt-2">
+                  <ul className="mt-4 divide-y divide-white/[0.06] border-t border-white/[0.07] pt-2">
                     {items.map((item) => (
                       <li
                         key={item.id}
@@ -184,16 +205,16 @@ export default function LibraryPage() {
                             playTrack(item.id, { queueIds: pl.itemIds });
                             openNowPlaying();
                           }}
-                          className="truncate text-left text-[#F4F6FB] hover:text-[var(--ambient-primary)]"
+                          className="truncate text-left text-[#F4F6FB] hover:text-[#FA2D48]"
                         >
                           {item.title}{" "}
-                          <span className="text-[#697288]">· {item.creator.name}</span>
+                          <span className="text-[#71717A]">· {item.creator.name}</span>
                         </button>
                         <button
                           type="button"
                           aria-label={`Remover ${item.title} da playlist`}
                           onClick={() => removeTrackFromPlaylist(pl.id, item.id)}
-                          className="rounded p-1 text-[#697288] hover:text-rose-300"
+                          className="rounded-lg p-1 text-[#71717A] hover:bg-rose-500/15 hover:text-rose-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -201,29 +222,29 @@ export default function LibraryPage() {
                     ))}
                   </ul>
 
-                  {/* Quick add selector */}
-                  <div className="mt-3 flex items-center gap-2 border-t border-white/8 pt-3">
-                    <select
-                      aria-label={`Adicionar faixa em ${pl.title}`}
-                      defaultValue=""
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          addTrackToPlaylist(pl.id, e.target.value);
-                          e.target.value = "";
-                        }
-                      }}
-                      className="w-full rounded-lg border border-white/10 bg-[#12151E] px-3 py-1.5 text-xs text-[#F4F6FB] focus:outline-none"
-                    >
-                      <option value="">+ Adicionar item do catálogo...</option>
-                      {allItems.filter((m) => !pl.itemIds.includes(m.id)).map(
-                        (m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.title} — {m.creator.name}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </div>
+                  {/* Liquid Glass Select for adding catalog track */}
+                  {addableItems.length > 0 && (
+                    <div className="mt-3 border-t border-white/[0.07] pt-3">
+                      <GlassSelect
+                        label="Adicionar faixa"
+                        placeholder="+ Escolher faixa do catálogo..."
+                        value={null}
+                        onValueChange={(trackId) => {
+                          if (!trackId) return;
+                          const picked = lookupItem(trackId);
+                          addTrackToPlaylist(pl.id, trackId);
+                          if (picked) {
+                            toast.success(`"${picked.title}" adicionada em ${pl.title}`);
+                          }
+                        }}
+                        options={addableItems.map((m) => ({
+                          value: m.id,
+                          label: `${m.title} — ${m.creator.name}`,
+                        }))}
+                        className="w-full"
+                      />
+                    </div>
+                  )}
                 </GlassPanel>
               );
             })}
@@ -232,7 +253,7 @@ export default function LibraryPage() {
       )}
 
       {tab === "favorites" && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
           {favoriteItems.map((item) => (
             <MediaCard
               key={item.id}
@@ -258,7 +279,7 @@ export default function LibraryPage() {
       {tab === "bookmarks" && (
         <div className="space-y-3">
           {bookmarks.length === 0 ? (
-            <GlassPanel variant="surface" className="p-8 text-center text-sm text-[#9CA4B8]">
+            <GlassPanel variant="surface" className="p-8 text-center text-sm text-[#A1A1AA]">
               Nenhum marcador salvo ainda. Abra um audiolivro ou podcast para criar marcadores.
             </GlassPanel>
           ) : (
@@ -289,7 +310,7 @@ export default function LibraryPage() {
                         {item.title}
                       </p>
                       <p className="mt-0.5 text-xs text-[#F4F6FB]">
-                        <span className="mr-2 font-mono text-[var(--ambient-primary)]">
+                        <span className="mr-2 font-mono text-[#FA2D48]">
                           {formatDuration(bm.timestampSeconds)}
                         </span>
                         {bm.note}
@@ -299,8 +320,11 @@ export default function LibraryPage() {
                   <button
                     type="button"
                     aria-label="Excluir marcador"
-                    onClick={() => removeBookmark(bm.id)}
-                    className="rounded-lg p-2 text-[#697288] hover:bg-rose-500/15 hover:text-rose-300"
+                    onClick={() => {
+                      removeBookmark(bm.id);
+                      toast("Marcador removido");
+                    }}
+                    className="rounded-lg p-2 text-[#71717A] hover:bg-rose-500/15 hover:text-rose-300"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Maximize2, Minimize2, Pause, Play, Sparkles, X } from "lucide-react";
-import { IconButton } from "@/components/design-system";
+import { GlassButton } from "@/components/liquid-glass";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { AudioVisualizer } from "@/components/player/AudioVisualizer";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { buildSynchronizedLyricsObject } from "@/lib/media/lrcParser";
@@ -32,7 +33,6 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const userScrollingUntilRef = useRef<number>(0);
   const [searchingLrc, setSearchingLrc] = useState(false);
-  const [lrcStatus, setLrcStatus] = useState<string | null>(null);
 
   const track = useMemo(
     () =>
@@ -46,7 +46,6 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
 
   const handleFetchFromLrcLib = async () => {
     setSearchingLrc(true);
-    setLrcStatus(null);
     try {
       const params = new URLSearchParams({
         trackName: track.title,
@@ -63,7 +62,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
         error?: string;
       };
       if (!res.ok) {
-        setLrcStatus(data.error ?? "Não foi possível consultar o LRCLIB.");
+        toast.error(data.error ?? "Não foi possível consultar o LRCLIB.");
       } else if (data.found && Array.isArray(data.lines) && data.lines.length > 0) {
         const lyricsObj = buildSynchronizedLyricsObject(
           track.id,
@@ -72,18 +71,17 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
           data.attribution ?? "LRCLIB"
         );
         await attachLyricsToTrack(track.id, lyricsObj);
-        setLrcStatus("Letra carregada e salva!");
+        toast.success("Letra sincronizada carregada!");
       } else {
-        setLrcStatus("Nenhuma letra encontrada no LRCLIB para esta faixa.");
+        toast.info("Nenhuma letra encontrada no LRCLIB para esta faixa.");
       }
     } catch {
-      setLrcStatus("Erro ao buscar letra no LRCLIB.");
+      toast.error("Erro ao buscar letra no LRCLIB.");
     } finally {
       setSearchingLrc(false);
     }
   };
 
-  // Determine exact active lyric index
   const activeIndex = useMemo(() => {
     if (lines.length === 0) return -1;
     let found = 0;
@@ -98,7 +96,6 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
     return found;
   }, [lines, currentMs]);
 
-  // Smooth auto-scroll keeping active stanza centered (pauses briefly when user scrolls manually)
   useEffect(() => {
     if (activeIndex < 0) return;
     if (Date.now() < userScrollingUntilRef.current) return;
@@ -108,7 +105,6 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
     });
   }, [activeIndex, variant, isLyricsFullscreen]);
 
-  // ESC closes fullscreen lyrics
   useEffect(() => {
     if (variant !== "fullscreen" || !isLyricsFullscreen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -131,17 +127,19 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
             <h3 className="truncate font-display text-sm font-semibold text-white">
               {track.title}
             </h3>
-            <p className="truncate text-xs text-[#9CA4B8]">{track.creator.name}</p>
+            <p className="truncate text-xs text-[#A1A1AA]">{track.creator.name}</p>
           </div>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="clear"
+            tint={0.35}
+            icon={<Maximize2 />}
+            iconPosition="start"
             onClick={() => setLyricsFullscreen(true)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-white/15"
             title="Abrir letras em tela cheia"
           >
-            <Maximize2 className="h-3 w-3" />
             Tela cheia
-          </button>
+          </GlassButton>
         </div>
 
         {/* Compact visualizer preview inside drawer */}
@@ -174,14 +172,14 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                   className={[
                     "group flex w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-300",
                     isActive
-                      ? "scale-[1.02] bg-white/12 text-base font-semibold text-white shadow-[0_0_24px_-8px_var(--ambient-primary)]"
+                      ? "bg-white/[0.11] text-base font-semibold text-white"
                       : isPast
-                        ? "text-sm text-[#9CA4B8]/60 hover:bg-white/[0.04] hover:text-white"
-                        : "text-sm text-[#9CA4B8] hover:bg-white/[0.05] hover:text-white",
+                        ? "text-sm text-[#A1A1AA]/55 hover:bg-white/[0.04] hover:text-white"
+                        : "text-sm text-[#A1A1AA] hover:bg-white/[0.05] hover:text-white",
                   ].join(" ")}
                 >
                   <span>{line.text}</span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#697288] opacity-0 transition group-hover:opacity-100">
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#71717A] opacity-0 transition group-hover:opacity-100">
                     {formatDuration(line.timeMs / 1000)}
                   </span>
                 </button>
@@ -189,28 +187,25 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
             })}
           </div>
         ) : (
-          <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs text-[#9CA4B8]">
+          <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-xs text-[#A1A1AA]">
             <p>Esta faixa ainda não possui letra sincronizada anexada.</p>
             {track.type === "music" && (
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="tinted"
                 disabled={searchingLrc}
                 onClick={handleFetchFromLrcLib}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20 disabled:opacity-50"
+                icon={searchingLrc ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                iconPosition="start"
+                className="w-full bg-white text-[#111113]"
               >
-                {searchingLrc ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--ambient-primary)]" />
-                )}
-                Buscar letra sincronizada (LRCLIB)
-              </button>
+                Buscar letra (LRCLIB)
+              </GlassButton>
             )}
-            {lrcStatus && <p className="text-[11px] text-amber-200">{lrcStatus}</p>}
             <button
               type="button"
               onClick={() => setContextPanel("chapters")}
-              className="block font-medium text-[var(--ambient-primary)] hover:underline"
+              className="block font-medium text-[#FA2D48] hover:underline"
             >
               Ver capítulos e marcadores →
             </button>
@@ -232,7 +227,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Letras sincronizadas em tela cheia"
-          className="fixed inset-0 z-50 flex flex-col bg-[#0B0D12]/96 backdrop-blur-3xl"
+          className="fixed inset-0 z-50 flex flex-col bg-[#0E0E10]/96 backdrop-blur-3xl"
           style={{
             backgroundImage: `radial-gradient(circle at 20% 25%, ${safeHexColor(track.dominantColor)}38 0%, transparent 55%), radial-gradient(circle at 80% 75%, ${safeHexColor(track.secondaryColor, "#5C7CFA")}30 0%, transparent 55%)`,
           }}
@@ -250,42 +245,50 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                 <p className="font-display text-base font-bold text-white">
                   {track.title}
                 </p>
-                <p className="text-xs text-[#9CA4B8]">
+                <p className="text-xs text-[#A1A1AA]">
                   {track.creator.name} · {track.collection.title}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <IconButton
-                label={isPlaying ? "Pausar" : "Reproduzir"}
-                variant="accent"
+            <div className="flex items-center gap-2.5">
+              <GlassButton
+                size="md"
+                material="tinted"
+                aria-label={isPlaying ? "Pausar" : "Reproduzir"}
                 onClick={togglePlay}
+                className="w-10 !px-0 bg-white text-[#111113]"
               >
                 {isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
+                  <Pause className="fill-current" />
                 ) : (
-                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                  <Play className="translate-x-0.5 fill-current" />
                 )}
-              </IconButton>
-              <IconButton
-                label="Sair da tela cheia (ESC)"
-                variant="solid"
+              </GlassButton>
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.35}
+                aria-label="Sair da tela cheia (ESC)"
                 onClick={() => setLyricsFullscreen(false)}
+                className="w-10 !px-0"
               >
-                <Minimize2 className="h-4 w-4" />
-              </IconButton>
-              <IconButton
-                label="Fechar"
-                variant="ghost"
+                <Minimize2 />
+              </GlassButton>
+              <GlassButton
+                size="md"
+                material="clear"
+                tint={0.35}
+                aria-label="Fechar"
                 onClick={() => setLyricsFullscreen(false)}
+                className="w-10 !px-0"
               >
-                <X className="h-5 w-5" />
-              </IconButton>
+                <X />
+              </GlassButton>
             </div>
           </div>
 
-          {/* Two-column immersive stage: Left = Cover + Visualizer, Right = Synced Lyrics */}
+          {/* Two-column immersive stage */}
           <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-6 pb-10 md:px-10 lg:grid-cols-12">
             <div className="flex flex-col justify-center gap-5 lg:col-span-5">
               <AudioVisualizer
@@ -296,7 +299,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                 height={260}
                 showModeSwitcher
               />
-              <p className="text-center font-mono text-xs text-[#9CA4B8]">
+              <p className="text-center font-mono text-xs text-[#A1A1AA]">
                 Clique em qualquer verso para pular o áudio exatamente para aquele instante
               </p>
             </div>
@@ -317,7 +320,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                       ref={isActive ? activeLineRef : null}
                       type="button"
                       animate={{
-                        scale: isActive ? 1.03 : 1,
+                        scale: isActive ? 1.02 : 1,
                         opacity: isActive ? 1 : isPast ? 0.36 : 0.62,
                       }}
                       transition={{ duration: 0.3 }}
@@ -325,7 +328,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                       className={[
                         "origin-left rounded-2xl px-4 py-3 text-left font-display transition-colors hover:bg-white/[0.05] hover:opacity-100",
                         isActive
-                          ? "text-2xl font-bold text-white drop-shadow-[0_0_24px_var(--ambient-primary)] md:text-4xl"
+                          ? "text-2xl font-bold text-white md:text-4xl"
                           : "text-xl font-medium text-[#D1D7E6] md:text-3xl",
                       ].join(" ")}
                     >
@@ -338,7 +341,7 @@ export function LyricsPanel({ variant }: LyricsPanelProps) {
                   <p className="font-display text-lg font-semibold text-white">
                     Esta faixa não possui letra sincronizada
                   </p>
-                  <p className="mt-1 text-sm text-[#9CA4B8]">
+                  <p className="mt-1 text-sm text-[#A1A1AA]">
                     Aproveite o visualizador em tempo real ao lado nos modos Ondas, Espectro ou Pulso Radial.
                   </p>
                 </div>

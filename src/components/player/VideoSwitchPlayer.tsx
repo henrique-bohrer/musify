@@ -12,7 +12,13 @@ import {
   RectangleHorizontal,
   X,
 } from "lucide-react";
-import { IconButton, ScrubSlider } from "@/components/design-system";
+import { ScrubSlider } from "@/components/design-system";
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass";
 import { ENRICHED_CATALOG, getMediaById } from "@/data/catalog";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
 import { isPlayableClientMediaUrl } from "@/lib/media/localMediaDb";
@@ -208,52 +214,59 @@ export function VideoSwitchPlayer() {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
+              <div className="flex shrink-0 items-center gap-2">
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  tint={0.35}
+                  icon={<Headphones />}
+                  iconPosition="start"
                   onClick={switchBackToAudio}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white transition hover:bg-white/20"
                 >
-                  <Headphones className="h-3.5 w-3.5" />
                   Áudio
-                </button>
-                <IconButton
-                  label={isTheater ? "Sair do modo teatro" : "Modo teatro"}
-                  active={isTheater}
+                </GlassButton>
+                <GlassButtonGroup
                   size="sm"
-                  onClick={() => setIsTheater((v) => !v)}
+                  material="clear"
+                  tint={0.35}
+                  aria-label="Controles do vídeo"
                 >
-                  <RectangleHorizontal className="h-4 w-4" />
-                </IconButton>
-                {pipSupported && (
-                  <IconButton
-                    label="Picture-in-Picture (PiP)"
-                    active={isPiPActive}
-                    size="sm"
-                    onClick={togglePiP}
+                  <GlassButtonGroupItem
+                    aria-label={isTheater ? "Sair do modo teatro" : "Modo teatro"}
+                    title={isTheater ? "Sair do modo teatro" : "Modo teatro"}
+                    onClick={() => setIsTheater((v) => !v)}
+                    className={isTheater ? "px-2 text-[#FA2D48]" : "px-2"}
                   >
-                    <PictureInPicture2 className="h-4 w-4" />
-                  </IconButton>
-                )}
-                <IconButton
-                  label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
-                  active={isFullscreen}
-                  size="sm"
-                  onClick={toggleFullscreen}
-                >
-                  {isFullscreen ? (
-                    <Minimize className="h-4 w-4" />
-                  ) : (
-                    <Maximize className="h-4 w-4" />
+                    <RectangleHorizontal />
+                  </GlassButtonGroupItem>
+                  {pipSupported && (
+                    <GlassButtonGroupItem
+                      aria-label="Picture-in-Picture (PiP)"
+                      title="PiP"
+                      onClick={togglePiP}
+                      className={isPiPActive ? "px-2 text-[#FA2D48]" : "px-2"}
+                    >
+                      <PictureInPicture2 />
+                    </GlassButtonGroupItem>
                   )}
-                </IconButton>
-                <IconButton
-                  label="Fechar vídeo e continuar no áudio"
-                  size="sm"
-                  onClick={switchBackToAudio}
-                >
-                  <X className="h-4 w-4" />
-                </IconButton>
+                  <GlassButtonGroupItem
+                    aria-label={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                    title={isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                    onClick={toggleFullscreen}
+                    className="px-2"
+                  >
+                    {isFullscreen ? <Minimize /> : <Maximize />}
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupSeparator />
+                  <GlassButtonGroupItem
+                    aria-label="Fechar vídeo e continuar no áudio"
+                    title="Fechar"
+                    onClick={switchBackToAudio}
+                    className="px-2"
+                  >
+                    <X />
+                  </GlassButtonGroupItem>
+                </GlassButtonGroup>
               </div>
             </div>
 
@@ -296,19 +309,20 @@ export function VideoSwitchPlayer() {
             </div>
 
             {/* Quick playback bar inside Video Player */}
-            <div className="flex items-center gap-3 bg-[#0E1119]/90 px-4 py-2.5">
-              <IconButton
-                label={isPlaying ? "Pausar vídeo" : "Reproduzir vídeo"}
-                variant="accent"
+            <div className="flex items-center gap-3 bg-[#131317]/95 px-4 py-2.5">
+              <GlassButton
                 size="sm"
+                material="tinted"
+                aria-label={isPlaying ? "Pausar vídeo" : "Reproduzir vídeo"}
                 onClick={togglePlay}
+                className="w-8 !px-0 bg-[#FA2D48] text-white"
               >
                 {isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
+                  <Pause className="fill-current" />
                 ) : (
-                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                  <Play className="translate-x-0.5 fill-current" />
                 )}
-              </IconButton>
+              </GlassButton>
               <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#9CA4B8]">
                 {formatDuration(currentTime)}
               </span>

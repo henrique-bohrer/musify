@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Activity, AudioWaveform, BarChart3, CircleDot } from "lucide-react";
+import { GlassTabs } from "@/components/liquid-glass";
 import { getSharedAudioElement } from "@/components/player/GlobalPlayer";
 import { webAudioEngine } from "@/lib/audio/webAudioEngine";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
@@ -523,12 +524,12 @@ export function AudioVisualizer({
   return (
     <div
       className={[
-        "relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#161619] p-4",
+        "relative overflow-hidden rounded-2xl border border-white/[0.07] bg-[#141417] p-4",
         className,
       ].join(" ")}
     >
       {showModeSwitcher && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <span
               className={[
@@ -549,35 +550,18 @@ export function AudioVisualizer({
             </span>
           </div>
 
-          <div
-            role="radiogroup"
+          <GlassTabs<VisualizerMode>
             aria-label="Modo do visualizador"
-            className="flex flex-wrap items-center gap-1 rounded-lg bg-[#111113] p-0.5 ring-1 ring-white/[0.07]"
-          >
-            {MODE_OPTIONS.map(({ id, label, icon: Icon }) => {
-              const active = visualizerMode === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setVisualizerMode(id)}
-                  className={[
-                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition",
-                    active
-                      ? id === "fl_studio"
-                        ? "bg-[#8DF542]/18 text-[#C8FF6B] ring-1 ring-[#8DF542]/35"
-                        : "bg-white/[0.12] text-white"
-                      : "text-[#A1A1AA] hover:text-white",
-                  ].join(" ")}
-                >
-                  <Icon className="h-3 w-3" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
+            size="sm"
+            value={visualizerMode}
+            onValueChange={setVisualizerMode}
+            highlightClassName="bg-[#2a2a33]"
+            options={MODE_OPTIONS.map(({ id, label, icon: Icon }) => ({
+              value: id,
+              label,
+              icon: <Icon />,
+            }))}
+          />
         </div>
       )}
 

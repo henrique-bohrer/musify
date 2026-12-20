@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Play, Trash2, X } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { getMediaById } from "@/data/catalog";
 import { resolvePlayableClientUrl } from "@/lib/media/localMediaDb";
 import { formatDuration } from "@/lib/security/sanitize";
@@ -21,24 +23,29 @@ export function QueuePanel() {
 
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="font-display text-sm font-semibold text-white">
             Fila de Reprodução
           </h3>
-          <p className="text-xs text-[#9CA4B8]">
-            Arraste ou use as setas para reordenar ({queue.length} itens)
+          <p className="text-xs text-[#A1A1AA]">
+            Arraste ou use as setas ({queue.length} itens)
           </p>
         </div>
         {queue.length > 1 && (
-          <button
-            type="button"
-            onClick={clearUpcomingQueue}
-            className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-[#9CA4B8] transition hover:border-white/25 hover:text-white"
+          <GlassButton
+            size="sm"
+            material="clear"
+            tint={0.35}
+            icon={<Trash2 />}
+            iconPosition="start"
+            onClick={() => {
+              clearUpcomingQueue();
+              toast("Próximas faixas da fila removidas");
+            }}
           >
-            <Trash2 className="h-3 w-3" />
             Limpar
-          </button>
+          </GlassButton>
         )}
       </div>
 
@@ -75,14 +82,14 @@ export function QueuePanel() {
               className={[
                 "group flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors",
                 isCurrent
-                  ? "border-white/25 bg-white/10"
+                  ? "border-white/20 bg-white/[0.1]"
                   : isDropTarget
                     ? "border-[var(--ambient-primary)] bg-white/10"
-                    : "border-transparent bg-white/[0.03] hover:border-white/10 hover:bg-white/[0.06]",
+                    : "border-transparent bg-white/[0.03] hover:border-white/[0.09] hover:bg-white/[0.06]",
               ].join(" ")}
             >
               <span
-                className="cursor-grab text-[#697288] active:cursor-grabbing"
+                className="cursor-grab text-[#71717A] active:cursor-grabbing"
                 title="Arrastar para reordenar"
               >
                 <GripVertical className="h-4 w-4" />
@@ -91,7 +98,7 @@ export function QueuePanel() {
               <button
                 type="button"
                 onClick={() => playTrack(item.id, { queueIds: queue })}
-                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[#161A25]"
+                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[#1C1C20]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -110,12 +117,12 @@ export function QueuePanel() {
                 <p
                   className={[
                     "truncate text-xs font-medium",
-                    isCurrent ? "text-[var(--ambient-primary)]" : "text-white",
+                    isCurrent ? "text-[#FA2D48]" : "text-white",
                   ].join(" ")}
                 >
                   {item.title}
                 </p>
-                <p className="truncate text-[11px] text-[#9CA4B8]">
+                <p className="truncate text-[11px] text-[#A1A1AA]">
                   {item.creator.name} ·{" "}
                   <span className="font-mono tabular-nums">
                     {formatDuration(item.durationSeconds)}
@@ -129,7 +136,7 @@ export function QueuePanel() {
                   aria-label="Mover para cima"
                   disabled={index === 0}
                   onClick={() => reorderQueue(index, index - 1)}
-                  className="rounded p-1 text-[#9CA4B8] hover:bg-white/10 hover:text-white disabled:opacity-25"
+                  className="rounded p-1 text-[#A1A1AA] hover:bg-white/10 hover:text-white disabled:opacity-25"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
@@ -138,7 +145,7 @@ export function QueuePanel() {
                   aria-label="Mover para baixo"
                   disabled={index === queue.length - 1}
                   onClick={() => reorderQueue(index, index + 1)}
-                  className="rounded p-1 text-[#9CA4B8] hover:bg-white/10 hover:text-white disabled:opacity-25"
+                  className="rounded p-1 text-[#A1A1AA] hover:bg-white/10 hover:text-white disabled:opacity-25"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
@@ -147,7 +154,7 @@ export function QueuePanel() {
                     type="button"
                     aria-label="Remover da fila"
                     onClick={() => removeFromQueue(index)}
-                    className="rounded p-1 text-[#9CA4B8] hover:bg-rose-500/20 hover:text-rose-300"
+                    className="rounded p-1 text-[#A1A1AA] hover:bg-rose-500/20 hover:text-rose-300"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
